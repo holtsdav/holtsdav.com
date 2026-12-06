@@ -1,6 +1,7 @@
 ---
 import { SOFTWARE_PROJECTS } from '../data/portfolio';
 import ProjectAppIcon from './ProjectAppIcon.astro';
+import ProjectPreviewImage from './ProjectPreviewImage.astro';
 import ProjectPreviewPlaceholder from './ProjectPreviewPlaceholder.astro';
 import ProjectCardActions from './ProjectCardActions.astro';
 
@@ -53,7 +54,11 @@ const filters = ['All', 'macOS', 'Web', 'Plugin'] as const;
 					class="group flex flex-col justify-between rounded-[28px] border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3 shadow-xs transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_24px_48px_-18px_rgba(15,23,42,0.14)] dark:hover:shadow-[0_24px_48px_-18px_rgba(0,0,0,0.65)]"
 				>
 					<div>
-						<ProjectPreviewPlaceholder project={project} />
+						{project.previewImage ? (
+							<ProjectPreviewImage image={project.previewImage} />
+						) : (
+							<ProjectPreviewPlaceholder project={project} />
+						)}
 
 						<div class="px-2 pt-5 pb-2">
 							<div class="flex items-center gap-3.5">

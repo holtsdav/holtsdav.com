@@ -1,6 +1,7 @@
 ---
 import { GAMES_PROJECTS } from '../data/portfolio';
 import ProjectAppIcon from './ProjectAppIcon.astro';
+import ProjectPreviewImage from './ProjectPreviewImage.astro';
 import ProjectPreviewPlaceholder from './ProjectPreviewPlaceholder.astro';
 import ProjectCardActions from './ProjectCardActions.astro';
 ---
@@ -23,11 +24,19 @@ import ProjectCardActions from './ProjectCardActions.astro';
 		<div class="grid grid-cols-1 gap-6">
 			{GAMES_PROJECTS.map((project) => (
 				<article
-					class="group grid grid-cols-1 gap-6 rounded-[28px] border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3 shadow-xs transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_24px_48px_-18px_rgba(15,23,42,0.14)] dark:hover:shadow-[0_24px_48px_-18px_rgba(0,0,0,0.65)] lg:grid-cols-12"
+					class="group grid grid-cols-1 gap-6 rounded-[28px] border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3 shadow-xs transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_24px_48px_-18px_rgba(15,23,42,0.14)] dark:hover:shadow-[0_24px_48px_-18px_rgba(0,0,0,0.65)] md:grid-cols-12"
 				>
-					<ProjectPreviewPlaceholder project={project} class="lg:col-span-6" />
+					{project.previewImage ? (
+						<ProjectPreviewImage
+							image={project.previewImage}
+							preserveAspect
+							class="md:col-span-6 lg:col-span-5"
+						/>
+					) : (
+						<ProjectPreviewPlaceholder project={project} class="md:col-span-6 lg:col-span-5" />
+					)}
 
-					<div class="flex flex-col justify-between px-2 py-2 lg:col-span-6 lg:py-4 lg:pr-4">
+					<div class="flex flex-col justify-between px-2 py-2 md:col-span-6 md:py-4 md:pr-4 lg:col-span-7">
 						<div>
 							<div class="flex items-center gap-3.5">
 								{(project.appIconSrc || project.glyphIsLogo) && <ProjectAppIcon project={project} />}
