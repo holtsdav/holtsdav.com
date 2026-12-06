@@ -605,9 +605,19 @@ function initHoverVideos(): void {
 		const host = container as HTMLElement & {
 			__setCentered?: (centered: boolean) => void;
 		};
+		// Only react once the video has settled in (or out of) the middle band, so a fast
+		// fling past the card does not start, seek and reverse the clips mid-scroll.
+		let settleTimer = 0;
 		host.__setCentered = (centered) => {
 			isCentered = centered;
-			void (centered ? startForward() : startReverse());
+			window.clearTimeout(settleTimer);
+			settleTimer = window.setTimeout(
+				() => {
+					if (isCentered !== centered) return;
+					void (centered ? startForward() : startReverse());
+				},
+				centered ? 220 : 120,
+			);
 		};
 
 		const videoHost = container as HTMLElement & {
