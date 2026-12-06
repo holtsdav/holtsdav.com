@@ -1,0 +1,75 @@
+---
+import { IOS_PROJECTS } from '../data/portfolio';
+import ProjectAppIcon from './ProjectAppIcon.astro';
+import ProjectPreviewPlaceholder from './ProjectPreviewPlaceholder.astro';
+import ProjectCardActions from './ProjectCardActions.astro';
+import ProjectHoverVideo from './ProjectHoverVideo.astro';
+---
+
+<section
+	id="ios-apps"
+	data-section="ios-apps"
+	class="reveal-section border-y border-[var(--border-hairline)] bg-[var(--bg-band)]/70 py-20 sm:py-28"
+>
+	<div class="mx-auto max-w-6xl px-5 sm:px-8">
+		<div class="mb-12 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+			<div>
+				<h2 class="text-3xl font-extrabold tracking-tight text-[var(--ink-primary)] sm:text-4xl">
+					iOS Apps
+				</h2>
+				<p class="mt-2 text-base text-[var(--ink-secondary)]">
+					Focused apps for iPhone and iPad.
+				</p>
+			</div>
+		</div>
+
+		<div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+			{IOS_PROJECTS.map((project) => (
+				<article
+					class="group flex flex-col justify-between rounded-[28px] border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3 shadow-xs transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_24px_48px_-18px_rgba(15,23,42,0.14)] dark:hover:shadow-[0_24px_48px_-18px_rgba(0,0,0,0.65)]"
+				>
+					<div>
+						{project.hoverVideo ? (
+							<ProjectHoverVideo video={project.hoverVideo} />
+						) : (
+							<ProjectPreviewPlaceholder project={project} />
+						)}
+
+						<!-- App Icon Spot Left of Project Name -->
+						<div class="px-2 pt-5 pb-2">
+							<div class="flex items-center gap-3.5">
+								{(project.appIconSrc || project.glyphIsLogo) && <ProjectAppIcon project={project} />}
+								<div class="min-w-0">
+									<h3 class="truncate text-lg font-bold tracking-tight text-[var(--ink-primary)] sm:text-xl">
+										<a href={project.href} class="underline-offset-4 hover:underline">
+											{project.title}
+										</a>
+									</h3>
+									<p class="text-xs font-medium text-[var(--ink-muted)]">
+										{project.platform}
+									</p>
+								</div>
+							</div>
+
+							<p class="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
+								{project.tagline}
+							</p>
+
+							<div class="mt-3 flex flex-wrap gap-1.5">
+								{project.stack.map((tech) => (
+									<span class="rounded-full border border-[var(--border-hairline)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
+										{tech}
+									</span>
+								))}
+							</div>
+						</div>
+					</div>
+
+					<div class="mt-4 border-t border-[var(--border-hairline)] px-2 pt-3.5 pb-1">
+						<ProjectCardActions project={project} />
+					</div>
+				</article>
+			))}
+		</div>
+	</div>
+</section>

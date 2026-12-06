@@ -1,0 +1,207 @@
+---
+import { DOCK_FOLDERS } from '../data/portfolio';
+import ProjectAppIcon from './ProjectAppIcon.astro';
+
+const folderPalettes = {
+	ios: {
+		backTop: '#60A5FA',
+		backBot: '#2563EB',
+		frontTop: '#93C5FD',
+		frontBot: '#3B82F6',
+	},
+	software: {
+		backTop: '#34D399',
+		backBot: '#059669',
+		frontTop: '#6EE7B7',
+		frontBot: '#10B981',
+	},
+	games: {
+		backTop: '#FBBF24',
+		backBot: '#D97706',
+		frontTop: '#FDE68A',
+		frontBot: '#F59E0B',
+	},
+} as const;
+
+const pathname = Astro.url.pathname.toLowerCase().replace(/\/+$/, '');
+const matchingFolder = DOCK_FOLDERS.find((folder) =>
+	folder.projects.some((project) => project.href.toLowerCase() === pathname),
+);
+const initialActiveItem =
+	pathname === ''
+		? 'top'
+		: pathname === '/about'
+			? 'about'
+			: matchingFolder
+				? matchingFolder.sectionId
+				: '';
+---
+
+<div
+	id="dock-container"
+	class="pointer-events-none fixed inset-x-0 bottom-3.5 z-40 flex justify-center px-4 sm:bottom-5"
+>
+	<div id="dock-anchor" class="relative flex flex-col items-center">
+		<!-- Icon-only Folder Popovers anchored above their clicked folder -->
+		{DOCK_FOLDERS.map((folder) => {
+			const colsClass = folder.projects.length > 1 ? 'grid-cols-3' : 'grid-cols-1';
+			return (
+				<div
+					id={`dock-folder-popover-${folder.id}`}
+					data-dock-popover={folder.id}
+					data-open="false"
+					role="dialog"
+					aria-label={`${folder.label} apps`}
+					class="dock-popover liquid-dock pointer-events-auto bottom-[calc(100%+10px)] left-0 z-50 hidden w-max rounded-[20px] p-2.5"
+				>
+					<div class:list={['grid gap-2.5', colsClass]}>
+						{folder.projects.map((project) => (
+							<a
+								href={project.href}
+								aria-label={project.title}
+								title={project.title}
+								aria-current={project.href.toLowerCase() === pathname ? 'page' : undefined}
+								data-dock-popover-close
+								class="block transition-transform duration-200 hover:scale-110 active:scale-95"
+							>
+								<ProjectAppIcon project={project} size="md" loading="eager" />
+							</a>
+						))}
+					</div>
+				</div>
+			);
+		})}
+
+		<!-- Compact Liquid-Glass Dock -->
+		<nav
+			id="section-dock"
+			aria-label="Section dock"
+			class="liquid-dock pointer-events-auto flex items-end gap-1 rounded-[20px] px-2.5 py-1.5 sm:gap-1.5 sm:px-3"
+		>
+		<!-- Home -->
+		<a
+			href="/#top"
+			data-dock-item="top"
+			data-scroll-target="#top"
+			data-hotkey="1"
+			data-active={initialActiveItem === 'top' ? 'true' : 'false'}
+			aria-current={pathname === '' ? 'page' : undefined}
+			class="dock-item-btn group relative flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[var(--ink-secondary)] focus-visible:outline-2 focus-visible:outline-blue-500 data-[active=true]:text-[var(--ink-primary)]"
+		>
+			<span
+				class="grid h-8 w-8 place-items-center rounded-[10px] shadow-xs transition-shadow duration-200 group-hover:shadow-md sm:h-9 sm:w-9"
+				aria-hidden="true"
+			>
+				<svg viewBox="0 0 40 40" class="h-full w-full">
+					<defs>
+						<linearGradient id="dock-home-g" x1="0" y1="0" x2="1" y2="1">
+							<stop offset="0%" stop-color="#FB923C" />
+							<stop offset="100%" stop-color="#F43F5E" />
+						</linearGradient>
+					</defs>
+					<rect width="40" height="40" rx="11" fill="url(#dock-home-g)" />
+					<path
+						d="M11 20.5 20 12l9 8.5M14 18.5V28h4.5v-5h3v5H26v-9.5"
+						fill="none"
+						stroke="#fff"
+						stroke-width="2.4"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+				</svg>
+			</span>
+			<span class="text-[10px] font-semibold tracking-tight">Home</span>
+			<span
+				class="h-1 w-1 rounded-full bg-transparent transition-colors duration-200 group-data-[active=true]:bg-[var(--ink-primary)]"
+				aria-hidden="true"
+			></span>
+		</a>
+
+		<!-- Folders: iOS, Software, Games -->
+		{DOCK_FOLDERS.map((folder) => {
+			const pal = folderPalettes[folder.id];
+			return (
+				<button
+					type="button"
+					data-dock-item={folder.sectionId}
+					data-dock-folder={folder.id}
+					data-scroll-target={`#${folder.sectionId}`}
+					data-section-href={folder.sectionHref}
+					data-hotkey={folder.hotkey}
+					data-active={initialActiveItem === folder.sectionId ? 'true' : 'false'}
+					aria-expanded="false"
+					aria-controls={`dock-folder-popover-${folder.id}`}
+					class="dock-item-btn group relative flex cursor-pointer flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[var(--ink-secondary)] focus-visible:outline-2 focus-visible:outline-blue-500 data-[active=true]:text-[var(--ink-primary)]"
+				>
+					<span
+						class="grid h-8 w-8 place-items-center rounded-[10px] shadow-xs transition-shadow duration-200 group-hover:shadow-md sm:h-9 sm:w-9"
+						aria-hidden="true"
+					>
+						<svg viewBox="0 0 40 40" class="h-full w-full overflow-visible">
+							<defs>
+								<linearGradient id={`dock-back-${folder.id}`} x1="0" y1="0" x2="0" y2="1">
+									<stop offset="0%" stop-color={pal.backTop} />
+									<stop offset="100%" stop-color={pal.backBot} />
+								</linearGradient>
+								<linearGradient id={`dock-front-${folder.id}`} x1="0" y1="0" x2="0" y2="1">
+									<stop offset="0%" stop-color={pal.frontTop} />
+									<stop offset="100%" stop-color={pal.frontBot} />
+								</linearGradient>
+							</defs>
+							<path
+								d="M5 12a3 3 0 0 1 3-3h7.5l3 3H32a3 3 0 0 1 3 3v15a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V12Z"
+								fill={`url(#dock-back-${folder.id})`}
+							/>
+							<rect x="9" y="13" width="22" height="6" rx="2" fill="#FFFFFF" opacity="0.88" />
+							<rect
+								class="dock-folder-flap"
+								x="5"
+								y="15.5"
+								width="30"
+								height="17.5"
+								rx="3"
+								fill={`url(#dock-front-${folder.id})`}
+							/>
+						</svg>
+					</span>
+					<span class="text-[10px] font-semibold tracking-tight">{folder.label}</span>
+					<span
+						class="h-1 w-1 rounded-full bg-transparent transition-colors duration-200 group-data-[active=true]:bg-[var(--ink-primary)]"
+						aria-hidden="true"
+					></span>
+				</button>
+			);
+		})}
+
+			<!-- About (Dedicated /about Page, Circular Profile Icon) -->
+			<a
+				href="/about"
+				data-dock-item="about"
+				data-hotkey="5"
+				data-active={initialActiveItem === 'about' ? 'true' : 'false'}
+				aria-current={pathname === '/about' ? 'page' : undefined}
+				class="dock-item-btn group relative flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[var(--ink-secondary)] focus-visible:outline-2 focus-visible:outline-blue-500 data-[active=true]:text-[var(--ink-primary)]"
+			>
+				<span
+					class="grid h-8 w-8 place-items-center rounded-full shadow-xs transition-shadow duration-200 group-hover:shadow-md sm:h-9 sm:w-9"
+					aria-hidden="true"
+				>
+					<img
+						src="/holtsdav-icon.jpg"
+						alt=""
+						width="36"
+						height="36"
+						loading="eager"
+						decoding="async"
+						class="h-full w-full rounded-full object-cover ring-1 ring-black/10 dark:ring-white/15"
+					/>
+				</span>
+				<span class="text-[10px] font-semibold tracking-tight">About</span>
+				<span
+					class="h-1 w-1 rounded-full bg-transparent transition-colors duration-200 group-data-[active=true]:bg-[var(--ink-primary)]"
+					aria-hidden="true"
+				></span>
+			</a>
+		</nav>
+	</div>
+</div>

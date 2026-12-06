@@ -1,0 +1,81 @@
+---
+import type { PortfolioProject } from '../data/portfolio';
+import ProjectIconGlyph from './ProjectIconGlyph.astro';
+
+interface Props {
+	project: PortfolioProject;
+	size?: 'sm' | 'md' | 'fill';
+	loading?: 'eager' | 'lazy';
+	class?: string;
+}
+
+const { project, size = 'md', loading = 'lazy', class: className } = Astro.props;
+const boxClass = size === 'fill' ? 'h-full w-full' : size === 'sm' ? 'h-8 w-8' : 'h-11 w-11';
+const placeholderRadius =
+	size === 'fill' ? 'rounded-[22%]' : size === 'sm' ? 'rounded-[9px]' : 'rounded-[12px]';
+const glyphClass = size === 'fill' ? 'h-[46%] w-[46%]' : size === 'sm' ? 'h-4 w-4' : 'h-5 w-5';
+const px = size === 'fill' ? 96 : size === 'sm' ? 32 : 44;
+const shadowClass =
+	size === 'fill'
+		? 'drop-shadow-[0_2px_4px_rgba(15,23,42,0.18)] drop-shadow-[0_14px_26px_rgba(15,23,42,0.22)] dark:drop-shadow-[0_4px_8px_rgba(0,0,0,0.55)] dark:drop-shadow-[0_16px_30px_rgba(0,0,0,0.72)]'
+		: 'drop-shadow-[0_1px_3px_rgba(15,23,42,0.22)] drop-shadow-[0_6px_14px_rgba(15,23,42,0.16)] dark:drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)] dark:drop-shadow-[0_8px_16px_rgba(0,0,0,0.65)]';
+const placeholderShadowClass =
+	size === 'fill'
+		? 'shadow-[0_2px_4px_rgba(15,23,42,0.16),0_14px_26px_rgba(15,23,42,0.24)] dark:shadow-[0_4px_8px_rgba(0,0,0,0.55),0_16px_30px_rgba(0,0,0,0.72)]'
+		: 'shadow-[0_1px_3px_rgba(15,23,42,0.20),0_6px_14px_rgba(15,23,42,0.16)] dark:shadow-[0_2px_4px_rgba(0,0,0,0.5),0_8px_16px_rgba(0,0,0,0.65)]';
+---
+
+{project.appIconSrc && project.appIconDarkSrc ? (
+	<span class:list={['relative block shrink-0', boxClass, className]}>
+		<img
+			src={project.appIconSrc}
+			alt={`${project.title} icon`}
+			width={px}
+			height={px}
+			loading={loading}
+			decoding="async"
+			class:list={[
+				shadowClass,
+				'visible h-full w-full object-contain opacity-100 dark:invisible dark:opacity-0',
+			]}
+		/>
+		<img
+			src={project.appIconDarkSrc}
+			alt=""
+			aria-hidden="true"
+			width={px}
+			height={px}
+			loading={loading}
+			decoding="async"
+			class:list={[
+				shadowClass,
+				'pointer-events-none invisible absolute inset-0 h-full w-full object-contain opacity-0 dark:visible dark:opacity-100',
+			]}
+		/>
+	</span>
+) : project.appIconSrc ? (
+	<img
+		src={project.appIconSrc}
+		alt={`${project.title} icon`}
+		width={px}
+		height={px}
+		loading={loading}
+		decoding="async"
+		class:list={[boxClass, shadowClass, 'block shrink-0 object-contain', className]}
+	/>
+) : (
+	<span
+		class:list={[
+			boxClass,
+			placeholderRadius,
+			placeholderShadowClass,
+			'relative grid shrink-0 place-items-center overflow-hidden text-white ring-1 ring-black/10 dark:ring-white/15',
+			className,
+		]}
+		style={`background: linear-gradient(145deg, ${project.iconAccentFrom}, ${project.iconAccentTo});`}
+		aria-hidden="true"
+	>
+		<span class="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/25 to-transparent"></span>
+		<ProjectIconGlyph glyph={project.iconGlyph} class:list={[glyphClass, 'relative']} />
+	</span>
+)}

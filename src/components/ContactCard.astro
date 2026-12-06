@@ -1,0 +1,88 @@
+---
+import { SITE_INFO } from '../data/portfolio';
+
+interface Props {
+	align?: 'left' | 'center';
+	fullWidth?: boolean;
+}
+
+const { align = 'center', fullWidth = false } = Astro.props;
+const centered = align === 'center';
+---
+
+<div
+	class:list={[
+		'rounded-[26px] border border-[var(--border-hairline)] bg-[var(--bg-card)] p-6 shadow-xs sm:p-8',
+		fullWidth
+			? 'flex h-full w-full flex-col items-center justify-center'
+			: 'w-full min-w-[280px] max-w-full sm:w-fit sm:min-w-[300px]',
+		centered && 'text-center',
+	]}
+>
+	<h2 class="text-lg font-bold tracking-tight text-[var(--ink-primary)]">Get in touch</h2>
+	<p class="mt-2 text-sm font-semibold text-[var(--ink-primary)]">{SITE_INFO.name}</p>
+	<a
+		href={`mailto:${SITE_INFO.email}`}
+		class="mt-0.5 block text-sm text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
+	>
+		{SITE_INFO.email}
+	</a>
+
+	<div class:list={['mt-5 flex flex-wrap items-center gap-2.5', centered && 'justify-center']}>
+		<a
+			href={`mailto:${SITE_INFO.email}`}
+			class="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--ink-primary)] px-4 text-sm font-semibold text-[var(--bg-canvas)] transition hover:opacity-90"
+		>
+			<svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<rect x="3" y="5" width="18" height="14" rx="2.5" />
+				<path d="m4 7 8 6 8-6" />
+			</svg>
+			<span>Email</span>
+		</a>
+
+		<button
+			type="button"
+			data-copy-email={SITE_INFO.email}
+			aria-label="Copy email address"
+			title="Copy email"
+			class="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full border border-[var(--border-strong)] text-[var(--ink-secondary)] transition hover:bg-black/[0.04] hover:text-[var(--ink-primary)] dark:hover:bg-white/[0.07]"
+		>
+			<svg data-copy-icon viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<rect x="9" y="9" width="11" height="11" rx="2" />
+				<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+			</svg>
+			<svg data-check-icon viewBox="0 0 24 24" class="hidden h-4 w-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<path d="M5 12.5 9.5 17 19 7.5" />
+			</svg>
+		</button>
+	</div>
+
+	<div class:list={['mt-3 flex flex-wrap items-center gap-2.5', centered && 'justify-center']}>
+		{SITE_INFO.socials.map((social) => (
+			<a
+				href={social.href}
+				target="_blank"
+				rel="noreferrer"
+				aria-label={social.ariaLabel}
+				title={social.label}
+				class="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--border-hairline)] text-[var(--ink-secondary)] transition hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+			>
+				{social.key === 'github' && (
+					<svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true">
+						<path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.4 11.4 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.7 1.7.3 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3Z" />
+					</svg>
+				)}
+				{social.key === 'linkedin' && (
+					<svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true">
+						<path d="M20.5 3H3.5A.5.5 0 0 0 3 3.5v17a.5.5 0 0 0 .5.5h17a.5.5 0 0 0 .5-.5v-17a.5.5 0 0 0-.5-.5ZM8.3 18.3H5.6V9.7h2.7v8.6ZM7 8.5a1.6 1.6 0 1 1 0-3.1 1.6 1.6 0 0 1 0 3.1Zm11.3 9.8h-2.7v-4.2c0-1 0-2.3-1.4-2.3s-1.6 1.1-1.6 2.2v4.3H9.9V9.7h2.6v1.2c.4-.7 1.3-1.5 2.6-1.5 2.8 0 3.3 1.8 3.3 4.2v4.7Z" />
+					</svg>
+				)}
+				{social.key === 'x' && (
+					<svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true">
+						<path d="M18.2 2.3h3.4l-7.3 8.3 8.5 11.1h-6.7L11 15l-5.9 6.7H1.7l7.7-8.8L1.2 2.3h6.9l4.7 6.2 5.4-6.2Zm-1.1 17.5H19L7.1 4.1H5.2l11.9 15.7Z" />
+					</svg>
+				)}
+			</a>
+		))}
+	</div>
+</div>

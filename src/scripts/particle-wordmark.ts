@@ -1,915 +1,832 @@
-import * as THREE from 'three';
-
 const TEXT_A = 'holtsdav';
 const TEXT_B = 'David Holtschke';
-const FONT_STACK =
-	'-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif';
+const FONT_FAMILY = '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const SAMPLE_WIDTH = 1400;
-const SAMPLE_HEIGHT = 560;
-const HOLD_DURATION_MS = 3500;
-const MORPH_DURATION_MS = 1600;
-const CYCLE_DURATION_MS = HOLD_DURATION_MS * 2 + MORPH_DURATION_MS * 2;
-const RESIZE_REBUILD_DELAY_MS = 180;
-const TOUCH_RELEASE_DELAY_MS = 180;
-const POINTER_POSITION_RESPONSE = 10;
-const POINTER_VELOCITY_RESPONSE = 8;
+const SAMPLE_HEIGHT = 440;
+const HOLD_DURATION_MS = 3600;
+const MORPH_DURATION_MS = 1350;
 
-const vertexShader = /* glsl */ `
-	attribute vec3 aTargetA;
-	attribute vec3 aTargetB;
-	attribute float aColorGroup;
+type Tier = 'mobile' | 'tablet' | 'desktop';
+
+interface SamplePoint {
+	x: number;
+	y: number;
+	order: number;
+}
+
+interface GpuParticleData {
+	count: number;
+	tier: Tier;
+	aspect: number;
+	targetA: Float32Array;
+	targetB: Float32Array;
+	groups: Float32Array;
+	seeds: Float32Array;
+	sizes: Float32Array;
+	flows: Float32Array;
+}
+
+interface Rgb {
+	r: number;
+	g: number;
+	b: number;
+}
+
+const LIGHT_COLOR_0: Rgb = { r: 23 / 255, g: 23 / 255, b: 27 / 255 };   // #17171B (holts / Holtschke)
+const LIGHT_COLOR_1: Rgb = { r: 79 / 255, g: 70 / 255, b: 229 / 255 };  // #4F46E5 (dav / David)
+const DARK_COLOR_0: Rgb = { r: 244 / 255, g: 245 / 255, b: 248 / 255 }; // #F4F5F8
+const DARK_COLOR_1: Rgb = { r: 129 / 255, g: 140 / 255, b: 248 / 255 }; // #818CF8
+
+const VERTEX_SHADER = `
+	attribute vec2 aTargetA;
+	attribute vec2 aTargetB;
+	attribute float aGroup;
 	attribute float aSeed;
 	attribute float aSize;
 	attribute float aFlow;
 
+	uniform vec2 uResolution;
+	uniform float uDpr;
 	uniform float uMorph;
-	uniform float uCanvasWidth;
-	uniform float uPixelRatio;
-	uniform float uPointerStrength;
-	uniform float uInteractionRadius;
-	uniform float uMaxDisplacement;
+	uniform float uTime;
 	uniform vec2 uPointer;
 	uniform vec2 uPointerVelocity;
+	uniform float uPointerStrength;
+	uniform float uRadius;
+	uniform float uMaxDisp;
+	uniform vec2 uRippleOrigin;
+	uniform float uRippleAge;
+	uniform vec3 uColor0;
+	uniform vec3 uColor1;
 
-	varying float vSeed;
 	varying vec3 vColor;
 
 	void main() {
 		float stagger = (aSeed - 0.5) * 0.16;
 		float localMorph = smoothstep(0.0, 1.0, clamp(uMorph + stagger, 0.0, 1.0));
-		vec2 from = aTargetA.xy * uCanvasWidth;
-		vec2 to = aTargetB.xy * uCanvasWidth;
-		vec2 travel = to - from;
-		float travelLength = length(travel);
-		vec2 travelDirection = travelLength > 0.001
-			? travel / travelLength
-			: vec2(1.0, 0.0);
-		vec2 travelNormal = vec2(-travelDirection.y, travelDirection.x);
-		float transitionEnvelope = sin(localMorph * 3.14159265);
-		float flowWave = sin(
-			localMorph * 6.2831853 +
-			aFlow * 6.2831853 +
-			from.x * 0.012
-		);
-		vec2 transitionFlow =
-			travelNormal * flowWave * min(18.0, 3.5 + travelLength * 0.075) *
-			transitionEnvelope;
-		transitionFlow += travelDirection *
-			sin(localMorph * 3.14159265 + aFlow * 4.0) *
-			2.5 * transitionEnvelope;
-		vec2 base = mix(from, to, localMorph) + transitionFlow;
+		float env = sin(localMorph * 3.14159265);
+		float dir = aGroup < 0.5 ? -1.0 : 1.0;
 
+		vec2 fromPx = aTargetA * uResolution.x;
+		vec2 toPx = aTargetB * uResolution.x;
+		vec2 ribbonOffset = vec2(
+			sin(localMorph * 6.2831853 + aFlow * 6.2831853) * 7.5,
+			dir * (14.0 + aSeed * 11.0) * sin(localMorph * 3.14159265 + aFlow * 1.4)
+		) * env;
+
+		vec2 base = mix(fromPx, toPx, localMorph) + ribbonOffset;
+		base += vec2(
+			sin(uTime * 1.35 + aSeed * 18.0),
+			cos(uTime * 1.15 + aFlow * 15.0)
+		) * 0.35;
+
+		// Smooth pointer repulsion + gentle swirl + velocity drag
 		vec2 delta = base - uPointer;
-		float distanceToPointer = length(delta);
-		float centerSoftness = max(uInteractionRadius * 0.075, 1.0);
-		vec2 radialDirection = delta /
-			sqrt(dot(delta, delta) + centerSoftness * centerSoftness);
-		float velocityLength = length(uPointerVelocity);
-		vec2 velocityDirection = velocityLength > 0.001
-			? uPointerVelocity / velocityLength
-			: vec2(0.0);
-		float velocityAmount = clamp(velocityLength / 900.0, 0.0, 1.0);
+		float dist = length(delta);
+		float normD = dist / max(uRadius, 1.0);
+		float falloff = exp(-normD * normD * 2.4) * uPointerStrength;
+		vec2 radDir = dist > 0.5 ? delta / dist : vec2(0.0, -1.0);
+		vec2 tanDir = vec2(-radDir.y, radDir.x);
 
-		float normalizedDistance = distanceToPointer / max(uInteractionRadius, 1.0);
-		float falloff = exp(-normalizedDistance * normalizedDistance * 2.7);
-		float organicVariation = 0.88 + aSeed * 0.12;
+		float velLen = length(uPointerVelocity);
+		vec2 velDir = velLen > 1.0 ? uPointerVelocity / velLen : vec2(0.0);
+		float velAmt = clamp(velLen / 900.0, 0.0, 1.0);
 
-		vec2 radialFlow =
-			radialDirection * uMaxDisplacement * (0.44 + velocityAmount * 0.10);
-		vec2 pointerDrag =
-			velocityDirection * uMaxDisplacement * 0.12 * velocityAmount;
+		vec2 pointerFlow = (
+			radDir * uMaxDisp * (0.68 + velAmt * 0.2) +
+			tanDir * uMaxDisp * 0.26 +
+			velDir * uMaxDisp * 0.18 * velAmt
+		) * falloff * (0.85 + aSeed * 0.3);
 
-		vec2 flow = (radialFlow + pointerDrag) *
-			falloff * uPointerStrength * organicVariation;
-		float flowLength = length(flow);
-		if (flowLength > uMaxDisplacement) {
-			flow *= uMaxDisplacement / flowLength;
-		}
+		// Click/tap radial shockwave crest
+		vec2 rDelta = base - uRippleOrigin;
+		float rDist = length(rDelta);
+		float waveRadius = max(0.0, uRippleAge) * 440.0;
+		float ringBand = exp(-pow((rDist - waveRadius) / 52.0, 2.0));
+		float waveFade = smoothstep(1.1, 0.0, uRippleAge) * step(0.0, uRippleAge);
+		vec2 rDir = rDist > 0.5 ? rDelta / rDist : vec2(1.0, 0.0);
+		vec2 rippleFlow = (rDir * 22.0 + vec2(-rDir.y, rDir.x) * 8.0) * ringBand * waveFade * (0.8 + aSeed * 0.4);
 
-		vec2 displaced = base + flow;
-		gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 0.0, 1.0);
-		gl_PointSize = aSize * uPixelRatio;
-		vSeed = aSeed;
-		vec3 holtsColor = vec3(0.8941176, 0.9215686, 1.0);
-		vec3 davColor = vec3(0.5058824, 0.5921569, 1.0);
-		vColor = mix(holtsColor, davColor, aColorGroup);
+		vec2 finalPx = base + pointerFlow + rippleFlow;
+		vec2 clip = ((uResolution * 0.5 + finalPx) / uResolution) * 2.0 - 1.0;
+		gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
+		gl_PointSize = aSize * uDpr;
+
+		vec3 baseCol = mix(uColor0, uColor1, aGroup);
+		vColor = baseCol * (0.94 + aSeed * 0.08);
 	}
 `;
 
-const fragmentShader = /* glsl */ `
-	uniform float uOpacity;
-
-	varying float vSeed;
+const FRAGMENT_SHADER = `
+	precision mediump float;
 	varying vec3 vColor;
 
 	void main() {
-		vec2 centeredPoint = gl_PointCoord - 0.5;
-		float distanceFromCenter = length(centeredPoint) * 2.0;
-		float particle = 1.0 - smoothstep(0.45, 1.0, distanceFromCenter);
-		float alpha = particle * uOpacity * (0.88 + vSeed * 0.12);
-
-		if (alpha < 0.01) discard;
-		gl_FragColor = vec4(vColor, alpha);
+		vec2 d = gl_PointCoord - vec2(0.5);
+		float dist = length(d) * 2.0;
+		float alpha = 1.0 - smoothstep(0.55, 1.0, dist);
+		if (alpha < 0.02) discard;
+		gl_FragColor = vec4(vColor, alpha * 0.94);
 	}
 `;
 
-type ResponsiveTier = 'mobile' | 'tablet' | 'desktop';
-
-type SpatialPoint = {
-	x: number;
-	y: number;
-	order: number;
-	colorGroup: number;
-};
-
-type MorphParticleData = {
-	targetA: Float32Array;
-	targetB: Float32Array;
-	colorGroups: Float32Array;
-	seeds: Float32Array;
-	sizes: Float32Array;
-	flows: Float32Array;
-	count: number;
-	tier: ResponsiveTier;
-};
-
-function createRandom(seed: number) {
+function createRng(seed: number): () => number {
 	let state = seed >>> 0;
-
 	return () => {
 		state += 0x6d2b79f5;
-		let value = state;
-		value = Math.imul(value ^ (value >>> 15), value | 1);
-		value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-		return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+		let t = state;
+		t = Math.imul(t ^ (t >>> 15), t | 1);
+		t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 	};
 }
 
-function getResponsiveTier(width: number): ResponsiveTier {
+function getTier(width: number): Tier {
 	if (width <= 520) return 'mobile';
 	if (width < 820) return 'tablet';
 	return 'desktop';
 }
 
-function getParticleCount(tier: ResponsiveTier) {
-	if (tier === 'mobile') return 11000;
-	if (tier === 'tablet') return 14500;
+function getParticleCount(tier: Tier): number {
+	if (tier === 'mobile') return 10000;
+	if (tier === 'tablet') return 14000;
 	return 18000;
 }
 
-function getTracking(_text: string, fontSize: number) {
-	return fontSize * -0.035;
+function interleaveBits(v: number): number {
+	let r = v & 0xffff;
+	r = (r | (r << 8)) & 0x00ff00ff;
+	r = (r | (r << 4)) & 0x0f0f0f0f;
+	r = (r | (r << 2)) & 0x33333333;
+	r = (r | (r << 1)) & 0x55555555;
+	return r;
 }
 
-function measureTrackedText(
-	context: CanvasRenderingContext2D,
+function mortonOrder(x: number, y: number): number {
+	const nx = Math.max(0, Math.min(1023, Math.round((x / SAMPLE_WIDTH) * 1023)));
+	const ny = Math.max(0, Math.min(1023, Math.round((y / SAMPLE_HEIGHT) * 1023)));
+	return interleaveBits(nx) | (interleaveBits(ny) << 1);
+}
+
+function measureTrackedWidths(
+	ctx: CanvasRenderingContext2D,
 	text: string,
 	fontSize: number,
-) {
-	context.font = `800 ${fontSize}px ${FONT_STACK}`;
-	const tracking = getTracking(text, fontSize);
-	const widths = Array.from(text, (character) => context.measureText(character).width);
-	return (
-		widths.reduce((total, width) => total + width, 0) +
-		tracking * (text.length - 1)
-	);
+): { widths: number[]; tracking: number; totalWidth: number } {
+	ctx.font = `800 ${fontSize}px ${FONT_FAMILY}`;
+	const tracking = fontSize * -0.035;
+	const widths = Array.from(text, (ch) => ctx.measureText(ch).width);
+	const totalWidth =
+		widths.reduce((sum, w) => sum + w, 0) + tracking * Math.max(0, text.length - 1);
+	return { widths, tracking, totalWidth };
 }
 
 function findFontSize(
-	context: CanvasRenderingContext2D,
+	ctx: CanvasRenderingContext2D,
 	text: string,
-	maximumWidthRatio = 0.9,
-) {
-	const maximumFontSize = SAMPLE_HEIGHT * 0.82;
-	const maximumWidth = SAMPLE_WIDTH * maximumWidthRatio;
-	let low = 48;
-	let high = maximumFontSize;
+	maxWidthRatio: number,
+	maxHeightRatio: number,
+): number {
+	const maxWidth = SAMPLE_WIDTH * maxWidthRatio;
+	const maxFont = SAMPLE_HEIGHT * maxHeightRatio;
+	let low = 36;
+	let high = maxFont;
 
-	for (let iteration = 0; iteration < 14; iteration += 1) {
-		const middle = (low + high) / 2;
-		if (measureTrackedText(context, text, middle) <= maximumWidth) {
-			low = middle;
+	for (let i = 0; i < 14; i += 1) {
+		const mid = (low + high) * 0.5;
+		if (measureTrackedWidths(ctx, text, mid).totalWidth <= maxWidth) {
+			low = mid;
 		} else {
-			high = middle;
+			high = mid;
 		}
 	}
-
 	return low;
 }
 
-function drawTrackedText(
-	context: CanvasRenderingContext2D,
-	text: string,
-	fontSize: number,
-) {
-	context.font = `800 ${fontSize}px ${FONT_STACK}`;
-	const tracking = getTracking(text, fontSize);
-	const widths = Array.from(text, (character) => context.measureText(character).width);
-	const totalWidth =
-		widths.reduce((total, width) => total + width, 0) +
-		tracking * (text.length - 1);
-	let x = (SAMPLE_WIDTH - totalWidth) / 2;
-	let splitX = x;
-
-	for (let index = 0; index < text.length; index += 1) {
-		context.fillText(text[index], x, SAMPLE_HEIGHT / 2);
-		x += widths[index] + tracking;
-		if (index === 4) splitX = x - tracking / 2;
-	}
-
-	return splitX;
-}
-
-function drawCenteredTrackedLine(
-	context: CanvasRenderingContext2D,
+function drawCharacters(
+	ctx: CanvasRenderingContext2D,
 	text: string,
 	fontSize: number,
 	y: number,
-) {
-	context.font = `800 ${fontSize}px ${FONT_STACK}`;
-	const tracking = getTracking(text, fontSize);
-	const widths = Array.from(text, (character) => context.measureText(character).width);
-	const totalWidth =
-		widths.reduce((total, width) => total + width, 0) +
-		tracking * (text.length - 1);
-	let x = (SAMPLE_WIDTH - totalWidth) / 2;
+	indices: Set<number>,
+): void {
+	const { widths, tracking, totalWidth } = measureTrackedWidths(ctx, text, fontSize);
+	let x = (SAMPLE_WIDTH - totalWidth) * 0.5;
 
-	for (let index = 0; index < text.length; index += 1) {
-		context.fillText(text[index], x, y);
-		x += widths[index] + tracking;
+	for (let i = 0; i < text.length; i += 1) {
+		if (indices.has(i)) {
+			ctx.fillText(text[i], x, y);
+		}
+		x += widths[i] + tracking;
 	}
 }
 
-function interleaveBits(value: number) {
-	let result = value & 0x0000ffff;
-	result = (result | (result << 8)) & 0x00ff00ff;
-	result = (result | (result << 4)) & 0x0f0f0f0f;
-	result = (result | (result << 2)) & 0x33333333;
-	result = (result | (result << 1)) & 0x55555555;
-	return result;
-}
+function extractMaskPoints(
+	ctx: CanvasRenderingContext2D,
+	step: number,
+	rng: () => number,
+): SamplePoint[] {
+	const image = ctx.getImageData(0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT).data;
+	const points: SamplePoint[] = [];
+	const jitter = step * 0.42;
 
-function mortonOrder(x: number, y: number) {
-	const normalizedX = Math.max(
-		0,
-		Math.min(1023, Math.round((x / SAMPLE_WIDTH) * 1023)),
-	);
-	const normalizedY = Math.max(
-		0,
-		Math.min(1023, Math.round((y / SAMPLE_HEIGHT) * 1023)),
-	);
-	return interleaveBits(normalizedX) | (interleaveBits(normalizedY) << 1);
-}
-
-function sampleTextMask(
-	text: string,
-	tier: ResponsiveTier,
-	randomSeed: number,
-) {
-	const samplingCanvas = document.createElement('canvas');
-	samplingCanvas.width = SAMPLE_WIDTH;
-	samplingCanvas.height = SAMPLE_HEIGHT;
-	const context = samplingCanvas.getContext('2d', {
-		willReadFrequently: true,
-	});
-	if (!context) return [];
-
-	context.clearRect(0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT);
-	context.fillStyle = '#ffffff';
-	context.textAlign = 'left';
-	context.textBaseline = 'middle';
-	const isMobileName = text === TEXT_B && tier === 'mobile';
-	let splitX = SAMPLE_WIDTH / 2;
-
-	if (isMobileName) {
-		const lineFontSize = Math.min(
-			findFontSize(context, 'Holtschke', 0.98),
-			SAMPLE_HEIGHT * 0.55,
-		);
-		drawCenteredTrackedLine(
-			context,
-			'David',
-			lineFontSize,
-			SAMPLE_HEIGHT * 0.25,
-		);
-		drawCenteredTrackedLine(
-			context,
-			'Holtschke',
-			lineFontSize,
-			SAMPLE_HEIGHT * 0.75,
-		);
-	} else {
-		splitX = drawTrackedText(
-			context,
-			text,
-			findFontSize(context, text, tier === 'mobile' ? 0.98 : 0.9),
-		);
-	}
-	const firstSegmentColorGroup = text === TEXT_A ? 0 : 1;
-
-	const image = context.getImageData(0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT);
-	const sampleStep = 2;
-	const jitterAmount = sampleStep * 0.18;
-	const random = createRandom(randomSeed);
-	const points: SpatialPoint[] = [];
-
-	for (let y = 0; y < SAMPLE_HEIGHT; y += sampleStep) {
-		const rowOffset = Math.floor(random() * sampleStep);
-		for (let x = rowOffset; x < SAMPLE_WIDTH; x += sampleStep) {
-			const alpha = image.data[(y * SAMPLE_WIDTH + x) * 4 + 3];
-			if (alpha < 104) continue;
-
-			const jitteredX = x + (random() - 0.5) * jitterAmount;
-			const jitteredY = y + (random() - 0.5) * jitterAmount;
-			points.push({
-				x: jitteredX,
-				y: jitteredY,
-				order: mortonOrder(jitteredX, jitteredY),
-				colorGroup:
-					isMobileName
-						? jitteredY < SAMPLE_HEIGHT / 2
-							? 1
-							: 0
-						: jitteredX < splitX
-						? firstSegmentColorGroup
-						: 1 - firstSegmentColorGroup,
-			});
+	for (let y = 0; y < SAMPLE_HEIGHT; y += step) {
+		const xOffset = Math.floor(rng() * step);
+		for (let x = xOffset; x < SAMPLE_WIDTH; x += step) {
+			const alpha = image[(y * SAMPLE_WIDTH + x) * 4 + 3];
+			if (alpha < 110) continue;
+			const jx = x + (rng() - 0.5) * jitter;
+			const jy = y + (rng() - 0.5) * jitter;
+			points.push({ x: jx, y: jy, order: mortonOrder(jx, jy) });
 		}
 	}
 
-	points.sort((first, second) => first.order - second.order);
+	points.sort((a, b) => a.order - b.order);
 	return points;
 }
 
-function getTargetCenter(points: SpatialPoint[]) {
+function sampleSegmentedWord(
+	word: 'A' | 'B',
+	tier: Tier,
+	seed: number,
+): { group0: SamplePoint[]; group1: SamplePoint[] } {
+	const canvas0 = document.createElement('canvas');
+	const canvas1 = document.createElement('canvas');
+	canvas0.width = SAMPLE_WIDTH;
+	canvas0.height = SAMPLE_HEIGHT;
+	canvas1.width = SAMPLE_WIDTH;
+	canvas1.height = SAMPLE_HEIGHT;
+
+	const ctx0 = canvas0.getContext('2d', { willReadFrequently: true });
+	const ctx1 = canvas1.getContext('2d', { willReadFrequently: true });
+	if (!ctx0 || !ctx1) return { group0: [], group1: [] };
+
+	for (const ctx of [ctx0, ctx1]) {
+		ctx.clearRect(0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT);
+		ctx.fillStyle = '#ffffff';
+		ctx.textAlign = 'left';
+		ctx.textBaseline = 'middle';
+	}
+
+	if (word === 'A') {
+		const fontSize = findFontSize(ctx0, TEXT_A, tier === 'mobile' ? 0.92 : 0.86, 0.72);
+		drawCharacters(ctx0, TEXT_A, fontSize, SAMPLE_HEIGHT * 0.5, new Set([0, 1, 2, 3, 4]));
+		drawCharacters(ctx1, TEXT_A, fontSize, SAMPLE_HEIGHT * 0.5, new Set([5, 6, 7]));
+	} else if (tier === 'mobile') {
+		const lineFont = findFontSize(ctx0, 'Holtschke', 0.9, 0.42);
+		drawCharacters(ctx1, 'David', lineFont, SAMPLE_HEIGHT * 0.28, new Set([0, 1, 2, 3, 4]));
+		drawCharacters(
+			ctx0,
+			'Holtschke',
+			lineFont,
+			SAMPLE_HEIGHT * 0.72,
+			new Set([0, 1, 2, 3, 4, 5, 6, 7, 8]),
+		);
+	} else {
+		const fontSize = findFontSize(ctx0, TEXT_B, 0.92, 0.64);
+		drawCharacters(ctx1, TEXT_B, fontSize, SAMPLE_HEIGHT * 0.5, new Set([0, 1, 2, 3, 4]));
+		drawCharacters(
+			ctx0,
+			TEXT_B,
+			fontSize,
+			SAMPLE_HEIGHT * 0.5,
+			new Set([6, 7, 8, 9, 10, 11, 12, 13, 14]),
+		);
+	}
+
+	const rng = createRng(seed);
+	// Step 1 on tablet/desktop guarantees > 18,000 crisp unique interior pixel samples
+	const step = tier === 'mobile' ? 2 : 1;
+	return {
+		group0: extractMaskPoints(ctx0, step, rng),
+		group1: extractMaskPoints(ctx1, step, rng),
+	};
+}
+
+function getBoundsCenter(groups: SamplePoint[][]): { cx: number; cy: number; width: number; height: number } {
 	let minX = Number.POSITIVE_INFINITY;
 	let maxX = Number.NEGATIVE_INFINITY;
 	let minY = Number.POSITIVE_INFINITY;
 	let maxY = Number.NEGATIVE_INFINITY;
 
-	for (const point of points) {
-		minX = Math.min(minX, point.x);
-		maxX = Math.max(maxX, point.x);
-		minY = Math.min(minY, point.y);
-		maxY = Math.max(maxY, point.y);
-	}
-
-	return {
-		x: (minX + maxX) / 2,
-		y: (minY + maxY) / 2,
-	};
-}
-
-function selectSpatialPoints(points: SpatialPoint[], count: number) {
-	const selected: SpatialPoint[] = [];
-	for (let index = 0; index < count; index += 1) {
-		const sourceIndex = Math.min(
-			points.length - 1,
-			Math.floor(((index + 0.5) * points.length) / count),
-		);
-		selected.push(points[sourceIndex]);
-	}
-
-	return selected;
-}
-
-function createColorMatchedTargets(
-	pointsA: SpatialPoint[],
-	pointsB: SpatialPoint[],
-	requestedCount: number,
-) {
-	const groupsA = [
-		pointsA.filter((point) => point.colorGroup === 0),
-		pointsA.filter((point) => point.colorGroup === 1),
-	];
-	const groupsB = [
-		pointsB.filter((point) => point.colorGroup === 0),
-		pointsB.filter((point) => point.colorGroup === 1),
-	];
-	const capacities = [
-		Math.min(groupsA[0].length, groupsB[0].length),
-		Math.min(groupsA[1].length, groupsB[1].length),
-	];
-	const totalCount = Math.min(
-		requestedCount,
-		capacities[0] + capacities[1],
-	);
-	const groupZeroRatio =
-		(groupsA[0].length / pointsA.length +
-			groupsB[0].length / pointsB.length) /
-		2;
-	let groupZeroCount = Math.min(
-		capacities[0],
-		Math.round(totalCount * groupZeroRatio),
-	);
-	let groupOneCount = Math.min(capacities[1], totalCount - groupZeroCount);
-	let unassignedCount = totalCount - groupZeroCount - groupOneCount;
-
-	const groupZeroRoom = capacities[0] - groupZeroCount;
-	const additionalGroupZero = Math.min(unassignedCount, groupZeroRoom);
-	groupZeroCount += additionalGroupZero;
-	unassignedCount -= additionalGroupZero;
-	groupOneCount += Math.min(
-		unassignedCount,
-		capacities[1] - groupOneCount,
-	);
-
-	const groupCounts = [groupZeroCount, groupOneCount];
-	const centerA = getTargetCenter(pointsA);
-	const centerB = getTargetCenter(pointsB);
-	const targetA = new Float32Array(totalCount * 3);
-	const targetB = new Float32Array(totalCount * 3);
-	const colorGroups = new Float32Array(totalCount);
-	let particleIndex = 0;
-
-	for (let colorGroup = 0; colorGroup <= 1; colorGroup += 1) {
-		const count = groupCounts[colorGroup];
-		const selectedA = selectSpatialPoints(groupsA[colorGroup], count);
-		const selectedB = selectSpatialPoints(groupsB[colorGroup], count);
-
-		for (let groupIndex = 0; groupIndex < count; groupIndex += 1) {
-			const pointA = selectedA[groupIndex];
-			const pointB = selectedB[groupIndex];
-			const offset = particleIndex * 3;
-			targetA[offset] = (pointA.x - centerA.x) / SAMPLE_WIDTH;
-			targetA[offset + 1] = (centerA.y - pointA.y) / SAMPLE_WIDTH;
-			targetA[offset + 2] = 0;
-			targetB[offset] = (pointB.x - centerB.x) / SAMPLE_WIDTH;
-			targetB[offset + 1] = (centerB.y - pointB.y) / SAMPLE_WIDTH;
-			targetB[offset + 2] = 0;
-			colorGroups[particleIndex] = colorGroup;
-			particleIndex += 1;
+	for (const list of groups) {
+		for (const p of list) {
+			if (p.x < minX) minX = p.x;
+			if (p.x > maxX) maxX = p.x;
+			if (p.y < minY) minY = p.y;
+			if (p.y > maxY) maxY = p.y;
 		}
 	}
 
 	return {
-		targetA,
-		targetB,
-		colorGroups,
-		count: totalCount,
+		cx: (minX + maxX) * 0.5,
+		cy: (minY + maxY) * 0.5,
+		width: Math.max(1, maxX - minX),
+		height: Math.max(1, maxY - minY),
 	};
 }
 
-function createMorphParticleData(width: number): MorphParticleData | null {
-	const tier = getResponsiveTier(width);
-	const requestedCount = getParticleCount(tier);
-	const pointsA = sampleTextMask(TEXT_A, tier, 0x686f6c74);
-	const pointsB = sampleTextMask(TEXT_B, tier, 0x64617669);
-	if (pointsA.length === 0 || pointsB.length === 0) return null;
+function sampleOrdered(points: SamplePoint[], count: number): SamplePoint[] {
+	const result: SamplePoint[] = new Array(count);
+	for (let i = 0; i < count; i += 1) {
+		const idx = Math.min(points.length - 1, Math.floor(((i + 0.5) * points.length) / count));
+		result[i] = points[idx];
+	}
+	return result;
+}
 
-	const matchedTargets = createColorMatchedTargets(
-		pointsA,
-		pointsB,
-		requestedCount,
-	);
-	if (matchedTargets.count === 0) return null;
+function buildGpuData(width: number, height: number): GpuParticleData | null {
+	const tier = getTier(width);
+	const aspect = Math.max(0.18, height / Math.max(1, width));
+	const requested = getParticleCount(tier);
+	const wordA = sampleSegmentedWord('A', tier, 0x686f6c74);
+	const wordB = sampleSegmentedWord('B', tier, 0x64617669);
 
-	const random = createRandom(0x6d6f7270);
-	const seeds = new Float32Array(matchedTargets.count);
-	const sizes = new Float32Array(matchedTargets.count);
-	const flows = new Float32Array(matchedTargets.count);
-	const isMobile = tier === 'mobile';
-
-	for (let index = 0; index < matchedTargets.count; index += 1) {
-		const seed = random();
-		seeds[index] = seed;
-		sizes[index] = isMobile ? 0.9 + seed * 0.3 : 1.1 + seed * 0.4;
-		flows[index] = random();
+	if (
+		wordA.group0.length === 0 ||
+		wordA.group1.length === 0 ||
+		wordB.group0.length === 0 ||
+		wordB.group1.length === 0
+	) {
+		return null;
 	}
 
-	return {
-		targetA: matchedTargets.targetA,
-		targetB: matchedTargets.targetB,
-		colorGroups: matchedTargets.colorGroups,
-		seeds,
-		sizes,
-		flows,
-		count: matchedTargets.count,
-		tier,
+	const totalA = wordA.group0.length + wordA.group1.length;
+	const totalB = wordB.group0.length + wordB.group1.length;
+	const g0Ratio = (wordA.group0.length / totalA + wordB.group0.length / totalB) * 0.5;
+
+	const count0 = Math.max(1, Math.round(requested * g0Ratio));
+	const count1 = Math.max(1, requested - count0);
+	const totalCount = count0 + count1;
+
+	const boundsA = getBoundsCenter([wordA.group0, wordA.group1]);
+	const boundsB = getBoundsCenter([wordB.group0, wordB.group1]);
+
+	const targetA = new Float32Array(totalCount * 2);
+	const targetB = new Float32Array(totalCount * 2);
+	const groups = new Float32Array(totalCount);
+	const seeds = new Float32Array(totalCount);
+	const sizes = new Float32Array(totalCount);
+	const flows = new Float32Array(totalCount);
+
+	const selA0 = sampleOrdered(wordA.group0, count0);
+	const selB0 = sampleOrdered(wordB.group0, count0);
+	const selA1 = sampleOrdered(wordA.group1, count1);
+	const selB1 = sampleOrdered(wordB.group1, count1);
+
+	const scaleNormA = Math.min(
+		(tier === 'mobile' ? 0.88 : 0.68) / boundsA.width,
+		(aspect * 0.72) / boundsA.height,
+	);
+	const scaleNormB = Math.min(
+		(tier === 'mobile' ? 0.92 : 0.94) / boundsB.width,
+		(aspect * (tier === 'mobile' ? 0.84 : 0.76)) / boundsB.height,
+	);
+
+	const rng = createRng(0x6d6f7270);
+	let cursor = 0;
+
+	const fillGroup = (listA: SamplePoint[], listB: SamplePoint[], groupId: number) => {
+		for (let i = 0; i < listA.length; i += 1) {
+			const pa = listA[i];
+			const pb = listB[i];
+			const o = cursor * 2;
+			targetA[o] = (pa.x - boundsA.cx) * scaleNormA;
+			targetA[o + 1] = (pa.y - boundsA.cy) * scaleNormA;
+			targetB[o] = (pb.x - boundsB.cx) * scaleNormB;
+			targetB[o + 1] = (pb.y - boundsB.cy) * scaleNormB;
+			groups[cursor] = groupId;
+			const s = rng();
+			seeds[cursor] = s;
+			sizes[cursor] = tier === 'mobile' ? 1.15 + s * 0.45 : 1.35 + s * 0.6;
+			flows[cursor] = rng();
+			cursor += 1;
+		}
 	};
+
+	fillGroup(selA0, selB0, 0);
+	fillGroup(selA1, selB1, 1);
+
+	return { count: totalCount, tier, aspect, targetA, targetB, groups, seeds, sizes, flows };
 }
 
-function createGeometry(data: MorphParticleData) {
-	const geometry = new THREE.BufferGeometry();
-	geometry.setAttribute('position', new THREE.BufferAttribute(data.targetA, 3));
-	geometry.setAttribute('aTargetA', new THREE.BufferAttribute(data.targetA, 3));
-	geometry.setAttribute('aTargetB', new THREE.BufferAttribute(data.targetB, 3));
-	geometry.setAttribute(
-		'aColorGroup',
-		new THREE.BufferAttribute(data.colorGroups, 1),
-	);
-	geometry.setAttribute('aSeed', new THREE.BufferAttribute(data.seeds, 1));
-	geometry.setAttribute('aSize', new THREE.BufferAttribute(data.sizes, 1));
-	geometry.setAttribute('aFlow', new THREE.BufferAttribute(data.flows, 1));
-	return geometry;
+function easeInOutCubic(t: number): number {
+	return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-function smootherstep(progress: number) {
-	const t = Math.max(0, Math.min(1, progress));
-	return t * t * t * (t * (t * 6 - 15) + 10);
+function lerp(a: number, b: number, t: number): number {
+	return a + (b - a) * t;
 }
 
-function getMorphProgress(elapsedMilliseconds: number) {
-	const elapsed = elapsedMilliseconds % CYCLE_DURATION_MS;
-	if (elapsed < HOLD_DURATION_MS) return 0;
-
-	const firstMorphEnd = HOLD_DURATION_MS + MORPH_DURATION_MS;
-	if (elapsed < firstMorphEnd) {
-		return smootherstep((elapsed - HOLD_DURATION_MS) / MORPH_DURATION_MS);
-	}
-
-	const secondHoldEnd = firstMorphEnd + HOLD_DURATION_MS;
-	if (elapsed < secondHoldEnd) return 1;
-	return 1 - smootherstep((elapsed - secondHoldEnd) / MORPH_DURATION_MS);
-}
-
-function initializeWordmark(root: HTMLElement) {
+function initParticleWordmark(root: HTMLElement): () => void {
 	const canvas = root.querySelector('canvas');
-	if (!(canvas instanceof HTMLCanvasElement)) return;
-	canvas.hidden = true;
-	delete root.dataset.particleReady;
+	if (!canvas) return () => {};
 
-	const initialParticleData = createMorphParticleData(root.clientWidth);
-	if (!initialParticleData) return;
-	root.dataset.nameLayout =
-		initialParticleData.tier === 'mobile' ? 'split' : 'single';
+	const gl =
+		(canvas.getContext('webgl', { alpha: true, antialias: true, powerPreference: 'high-performance' }) as WebGLRenderingContext | null) ??
+		(canvas.getContext('experimental-webgl', { alpha: true, antialias: true }) as WebGLRenderingContext | null);
+	if (!gl) return () => {};
 
-	let renderer: THREE.WebGLRenderer;
-	try {
-		renderer = new THREE.WebGLRenderer({
-			canvas,
-			alpha: true,
-			antialias: false,
-			powerPreference: 'high-performance',
-		});
-	} catch {
-		return;
+	const compile = (type: number, source: string): WebGLShader | null => {
+		const shader = gl.createShader(type);
+		if (!shader) return null;
+		gl.shaderSource(shader, source);
+		gl.compileShader(shader);
+		if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+			gl.deleteShader(shader);
+			return null;
+		}
+		return shader;
+	};
+
+	const vs = compile(gl.VERTEX_SHADER, VERTEX_SHADER);
+	const fs = compile(gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+	if (!vs || !fs) return () => {};
+
+	const program = gl.createProgram();
+	if (!program) return () => {};
+	gl.attachShader(program, vs);
+	gl.attachShader(program, fs);
+	gl.linkProgram(program);
+	if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+		gl.deleteProgram(program);
+		return () => {};
 	}
 
-	renderer.setClearColor(0x000000, 0);
-	renderer.outputColorSpace = THREE.SRGBColorSpace;
+	let width = Math.max(280, root.clientWidth);
+	let height = Math.max(110, root.clientHeight);
+	let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-	const scene = new THREE.Scene();
-	const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1);
-	let geometry = createGeometry(initialParticleData);
-	const uniforms = {
-		uMorph: { value: 0 },
-		uCanvasWidth: { value: 1 },
-		uPixelRatio: { value: 1 },
-		uPointerStrength: { value: 0 },
-		uInteractionRadius: { value: 115 },
-		uMaxDisplacement: { value: 58 },
-		uPointer: { value: new THREE.Vector2(0, 0) },
-		uPointerVelocity: { value: new THREE.Vector2(0, 0) },
-		uOpacity: { value: 1 },
+	let data = buildGpuData(width, height);
+	if (!data) return () => {};
+
+	canvas.width = Math.round(width * dpr);
+	canvas.height = Math.round(height * dpr);
+
+	const bufTargetA = gl.createBuffer();
+	const bufTargetB = gl.createBuffer();
+	const bufGroups = gl.createBuffer();
+	const bufSeeds = gl.createBuffer();
+	const bufSizes = gl.createBuffer();
+	const bufFlows = gl.createBuffer();
+	if (!bufTargetA || !bufTargetB || !bufGroups || !bufSeeds || !bufSizes || !bufFlows) {
+		return () => {};
+	}
+
+	const aTargetA = gl.getAttribLocation(program, 'aTargetA');
+	const aTargetB = gl.getAttribLocation(program, 'aTargetB');
+	const aGroup = gl.getAttribLocation(program, 'aGroup');
+	const aSeed = gl.getAttribLocation(program, 'aSeed');
+	const aSize = gl.getAttribLocation(program, 'aSize');
+	const aFlow = gl.getAttribLocation(program, 'aFlow');
+
+	const uploadData = (next: GpuParticleData) => {
+		gl.bindBuffer(gl.ARRAY_BUFFER, bufTargetA);
+		gl.bufferData(gl.ARRAY_BUFFER, next.targetA, gl.STATIC_DRAW);
+		gl.enableVertexAttribArray(aTargetA);
+		gl.vertexAttribPointer(aTargetA, 2, gl.FLOAT, false, 0, 0);
+
+		gl.bindBuffer(gl.ARRAY_BUFFER, bufTargetB);
+		gl.bufferData(gl.ARRAY_BUFFER, next.targetB, gl.STATIC_DRAW);
+		gl.enableVertexAttribArray(aTargetB);
+		gl.vertexAttribPointer(aTargetB, 2, gl.FLOAT, false, 0, 0);
+
+		gl.bindBuffer(gl.ARRAY_BUFFER, bufGroups);
+		gl.bufferData(gl.ARRAY_BUFFER, next.groups, gl.STATIC_DRAW);
+		gl.enableVertexAttribArray(aGroup);
+		gl.vertexAttribPointer(aGroup, 1, gl.FLOAT, false, 0, 0);
+
+		gl.bindBuffer(gl.ARRAY_BUFFER, bufSeeds);
+		gl.bufferData(gl.ARRAY_BUFFER, next.seeds, gl.STATIC_DRAW);
+		gl.enableVertexAttribArray(aSeed);
+		gl.vertexAttribPointer(aSeed, 1, gl.FLOAT, false, 0, 0);
+
+		gl.bindBuffer(gl.ARRAY_BUFFER, bufSizes);
+		gl.bufferData(gl.ARRAY_BUFFER, next.sizes, gl.STATIC_DRAW);
+		gl.enableVertexAttribArray(aSize);
+		gl.vertexAttribPointer(aSize, 1, gl.FLOAT, false, 0, 0);
+
+		gl.bindBuffer(gl.ARRAY_BUFFER, bufFlows);
+		gl.bufferData(gl.ARRAY_BUFFER, next.flows, gl.STATIC_DRAW);
+		gl.enableVertexAttribArray(aFlow);
+		gl.vertexAttribPointer(aFlow, 1, gl.FLOAT, false, 0, 0);
 	};
-	const material = new THREE.ShaderMaterial({
-		uniforms,
-		vertexShader,
-		fragmentShader,
-		transparent: true,
-		depthTest: false,
-		depthWrite: false,
-		blending: THREE.NormalBlending,
-	});
-	const points = new THREE.Points(geometry, material);
-	points.frustumCulled = false;
-	scene.add(points);
 
-	const rawPointer = new THREE.Vector2(0, 0);
-	const smoothedPointer = new THREE.Vector2(0, 0);
-	const rawPointerVelocity = new THREE.Vector2(0, 0);
-	const smoothedPointerVelocity = new THREE.Vector2(0, 0);
-	let previousSmoothedPointerX = 0;
-	let previousSmoothedPointerY = 0;
-	let width = 1;
-	let height = 1;
-	let lastGeometryWidth = root.clientWidth;
-	let lastGeometryHeight = root.clientHeight;
-	let animationFrame = 0;
-	let resizeFrame = 0;
-	let rebuildTimer = 0;
-	let inViewport = true;
-	let documentVisible = document.visibilityState === 'visible';
+	gl.useProgram(program);
+	gl.enable(gl.BLEND);
+	gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+	uploadData(data);
+
+	const uResolution = gl.getUniformLocation(program, 'uResolution');
+	const uDpr = gl.getUniformLocation(program, 'uDpr');
+	const uMorph = gl.getUniformLocation(program, 'uMorph');
+	const uTime = gl.getUniformLocation(program, 'uTime');
+	const uPointer = gl.getUniformLocation(program, 'uPointer');
+	const uPointerVelocity = gl.getUniformLocation(program, 'uPointerVelocity');
+	const uPointerStrength = gl.getUniformLocation(program, 'uPointerStrength');
+	const uRadius = gl.getUniformLocation(program, 'uRadius');
+	const uMaxDisp = gl.getUniformLocation(program, 'uMaxDisp');
+	const uRippleOrigin = gl.getUniformLocation(program, 'uRippleOrigin');
+	const uRippleAge = gl.getUniformLocation(program, 'uRippleAge');
+	const uColor0 = gl.getUniformLocation(program, 'uColor0');
+	const uColor1 = gl.getUniformLocation(program, 'uColor1');
+
 	let destroyed = false;
-	let hasPointerPosition = false;
-	let interactionTarget = 0;
-	let interactionStrength = 0;
-	let activeTouchPointerId: number | null = null;
-	let touchReleaseTimer = 0;
-	let lastFrameTime = performance.now();
-	const morphStartTime = performance.now();
+	let rafId = 0;
+	let inViewport = true;
+	let tabVisible = document.visibilityState === 'visible';
+	let contextLost = false;
 
-	const rebuildGeometry = () => {
-		rebuildTimer = 0;
-		if (destroyed) return;
+	let targetWord: 0 | 1 = 0;
+	let morphProgress = 0;
+	let holdElapsedMs = 0;
 
-		const nextParticleData = createMorphParticleData(width);
-		if (!nextParticleData) return;
+	let pointerInside = false;
+	let pointerDown = false;
+	let targetPxX = 0;
+	let targetPxY = 0;
+	let pointerPxX = 0;
+	let pointerPxY = 0;
+	let pointerVelX = 0;
+	let pointerVelY = 0;
+	let pointerStrength = 0;
+	let downClientX = 0;
+	let downClientY = 0;
 
-		const previousGeometry = geometry;
-		geometry = createGeometry(nextParticleData);
-		points.geometry = geometry;
-		lastGeometryWidth = width;
-		lastGeometryHeight = height;
-		root.dataset.nameLayout =
-			nextParticleData.tier === 'mobile' ? 'split' : 'single';
-		previousGeometry.dispose();
-	};
+	let rippleOriginX = 0;
+	let rippleOriginY = 0;
+	let rippleAge = -1;
 
-	const scheduleGeometryRebuild = () => {
-		const tierChanged =
-			getResponsiveTier(width) !== getResponsiveTier(lastGeometryWidth);
-		const meaningfulWidthChange =
-			Math.abs(width - lastGeometryWidth) >
-			Math.max(96, lastGeometryWidth * 0.16);
-		const meaningfulHeightChange =
-			Math.abs(height - lastGeometryHeight) > 48;
+	const isDark = () => document.documentElement.classList.contains('dark');
+	const curC0: Rgb = { ...(isDark() ? DARK_COLOR_0 : LIGHT_COLOR_0) };
+	const curC1: Rgb = { ...(isDark() ? DARK_COLOR_1 : LIGHT_COLOR_1) };
 
-		if (!tierChanged && !meaningfulWidthChange && !meaningfulHeightChange) return;
-		if (rebuildTimer) window.clearTimeout(rebuildTimer);
-		rebuildTimer = window.setTimeout(
-			rebuildGeometry,
-			RESIZE_REBUILD_DELAY_MS,
-		);
-	};
+	let lastFrame = performance.now();
 
-	const resize = () => {
-		resizeFrame = 0;
-		width = Math.max(1, root.clientWidth);
-		height = Math.max(1, root.clientHeight);
-		const tier = getResponsiveTier(width);
-		const pixelRatio = Math.min(
-			window.devicePixelRatio || 1,
-			tier === 'mobile' ? 2 : 1.75,
-		);
+	const renderFrame = (now: number) => {
+		if (destroyed || contextLost || !data) return;
+		const dt = Math.max(0.001, Math.min(0.033, (now - lastFrame) * 0.001));
+		lastFrame = now;
 
-		renderer.setPixelRatio(pixelRatio);
-		renderer.setSize(width, height, false);
-		camera.left = -width / 2;
-		camera.right = width / 2;
-		camera.top = height / 2;
-		camera.bottom = -height / 2;
-		camera.updateProjectionMatrix();
+		// Smooth theme color transition
+		const tgtC0 = isDark() ? DARK_COLOR_0 : LIGHT_COLOR_0;
+		const tgtC1 = isDark() ? DARK_COLOR_1 : LIGHT_COLOR_1;
+		const colorBlend = Math.min(1, dt * 8);
+		curC0.r = lerp(curC0.r, tgtC0.r, colorBlend);
+		curC0.g = lerp(curC0.g, tgtC0.g, colorBlend);
+		curC0.b = lerp(curC0.b, tgtC0.b, colorBlend);
+		curC1.r = lerp(curC1.r, tgtC1.r, colorBlend);
+		curC1.g = lerp(curC1.g, tgtC1.g, colorBlend);
+		curC1.b = lerp(curC1.b, tgtC1.b, colorBlend);
 
-		uniforms.uCanvasWidth.value = width;
-		uniforms.uPixelRatio.value = pixelRatio;
-		uniforms.uInteractionRadius.value =
-			tier === 'mobile' ? 62 : tier === 'tablet' ? 90 : 115;
-		uniforms.uMaxDisplacement.value =
-			tier === 'mobile' ? 34 : tier === 'tablet' ? 48 : 58;
-		scheduleGeometryRebuild();
-		renderer.render(scene, camera);
-	};
-
-	const requestResize = () => {
-		if (resizeFrame || destroyed) return;
-		resizeFrame = window.requestAnimationFrame(resize);
-	};
-
-	const requestRender = () => {
-		if (animationFrame || destroyed || !inViewport || !documentVisible) return;
-		lastFrameTime = performance.now();
-		animationFrame = window.requestAnimationFrame(render);
-	};
-
-	const render = (now: number) => {
-		animationFrame = 0;
-		if (destroyed || !inViewport || !documentVisible) return;
-
-		const elapsedFrameSeconds = Math.max(0, (now - lastFrameTime) / 1000);
-		const deltaSeconds = Math.min(elapsedFrameSeconds, 0.05);
-		lastFrameTime = now;
-
-		const pointerPositionSmoothing =
-			1 - Math.exp(-POINTER_POSITION_RESPONSE * deltaSeconds);
-		smoothedPointer.lerp(rawPointer, pointerPositionSmoothing);
-
-		if (deltaSeconds > 0) {
-			rawPointerVelocity.set(
-				(smoothedPointer.x - previousSmoothedPointerX) / deltaSeconds,
-				(smoothedPointer.y - previousSmoothedPointerY) / deltaSeconds,
-			);
-			const rawVelocityLength = rawPointerVelocity.length();
-			if (rawVelocityLength > 900) {
-				rawPointerVelocity.multiplyScalar(900 / rawVelocityLength);
+		// Morph timeline (holds while user plays with pointer)
+		const morphDiff = targetWord - morphProgress;
+		if (Math.abs(morphDiff) < 0.001) {
+			morphProgress = targetWord;
+			if (!pointerInside && !pointerDown) {
+				holdElapsedMs += dt * 1000;
+				if (holdElapsedMs >= HOLD_DURATION_MS) {
+					holdElapsedMs = 0;
+					targetWord = targetWord === 0 ? 1 : 0;
+				}
 			}
-		}
-		previousSmoothedPointerX = smoothedPointer.x;
-		previousSmoothedPointerY = smoothedPointer.y;
-
-		const pointerVelocitySmoothing =
-			1 - Math.exp(-POINTER_VELOCITY_RESPONSE * deltaSeconds);
-		smoothedPointerVelocity.lerp(
-			rawPointerVelocity,
-			pointerVelocitySmoothing,
-		);
-
-		const interactionResponse = interactionTarget > interactionStrength ? 10 : 5.2;
-		const interactionSmoothing =
-			1 - Math.exp(-interactionResponse * deltaSeconds);
-		interactionStrength +=
-			(interactionTarget - interactionStrength) * interactionSmoothing;
-
-		const morphElapsed = now - morphStartTime;
-		uniforms.uMorph.value = getMorphProgress(morphElapsed);
-		uniforms.uPointer.value.copy(smoothedPointer);
-		uniforms.uPointerVelocity.value.copy(smoothedPointerVelocity);
-		uniforms.uPointerStrength.value = interactionStrength;
-		renderer.render(scene, camera);
-		animationFrame = window.requestAnimationFrame(render);
-	};
-
-	const updatePointerPosition = (event: PointerEvent) => {
-		const bounds = root.getBoundingClientRect();
-		rawPointer.set(
-			event.clientX - bounds.left - width / 2,
-			height / 2 - (event.clientY - bounds.top),
-		);
-
-		if (!hasPointerPosition) {
-			smoothedPointer.copy(rawPointer);
-			previousSmoothedPointerX = smoothedPointer.x;
-			previousSmoothedPointerY = smoothedPointer.y;
-			hasPointerPosition = true;
-		}
-
-		interactionTarget = 1;
-		requestRender();
-	};
-
-	const clearTouchReleaseTimer = () => {
-		if (!touchReleaseTimer) return;
-		window.clearTimeout(touchReleaseTimer);
-		touchReleaseTimer = 0;
-	};
-
-	const deactivatePointer = () => {
-		interactionTarget = 0;
-		requestRender();
-	};
-
-	const handlePointerEnter = (event: PointerEvent) => {
-		if (event.pointerType === 'touch') return;
-		updatePointerPosition(event);
-	};
-
-	const handlePointerMove = (event: PointerEvent) => {
-		if (
-			event.pointerType === 'touch' &&
-			activeTouchPointerId !== event.pointerId
-		) {
-			return;
-		}
-		updatePointerPosition(event);
-	};
-
-	const handlePointerDown = (event: PointerEvent) => {
-		clearTouchReleaseTimer();
-		if (event.pointerType === 'touch') {
-			activeTouchPointerId = event.pointerId;
-			try {
-				root.setPointerCapture(event.pointerId);
-			} catch {
-				// Tracking can continue without capture when the browser owns the gesture.
-			}
-		}
-		updatePointerPosition(event);
-	};
-
-	const handlePointerEnd = (event: PointerEvent) => {
-		if (
-			event.pointerType !== 'touch' ||
-			activeTouchPointerId !== event.pointerId
-		) {
-			return;
-		}
-
-		activeTouchPointerId = null;
-		clearTouchReleaseTimer();
-		touchReleaseTimer = window.setTimeout(() => {
-			touchReleaseTimer = 0;
-			deactivatePointer();
-		}, TOUCH_RELEASE_DELAY_MS);
-	};
-
-	const handlePointerLeave = (event: PointerEvent) => {
-		if (event.pointerType === 'touch') return;
-		deactivatePointer();
-	};
-
-	const handleVisibilityChange = () => {
-		documentVisible = document.visibilityState === 'visible';
-		if (!documentVisible && animationFrame) {
-			window.cancelAnimationFrame(animationFrame);
-			animationFrame = 0;
 		} else {
-			requestRender();
+			const step = (dt * 1000) / MORPH_DURATION_MS;
+			morphProgress =
+				morphDiff > 0
+					? Math.min(targetWord, morphProgress + step)
+					: Math.max(targetWord, morphProgress - step);
+		}
+
+		// Smooth pointer & shockwave decay
+		const targetStrength = pointerInside || pointerDown ? 1 : 0;
+		pointerStrength = lerp(pointerStrength, targetStrength, Math.min(1, dt * 10));
+		const prevPxX = pointerPxX;
+		const prevPxY = pointerPxY;
+		pointerPxX = lerp(pointerPxX, targetPxX, Math.min(1, dt * 14));
+		pointerPxY = lerp(pointerPxY, targetPxY, Math.min(1, dt * 14));
+		pointerVelX = lerp(pointerVelX, (pointerPxX - prevPxX) / dt, Math.min(1, dt * 10));
+		pointerVelY = lerp(pointerVelY, (pointerPxY - prevPxY) / dt, Math.min(1, dt * 10));
+
+		if (rippleAge >= 0) {
+			rippleAge += dt;
+			if (rippleAge > 1.2) rippleAge = -1;
+		}
+
+		gl.viewport(0, 0, canvas.width, canvas.height);
+		gl.clearColor(0, 0, 0, 0);
+		gl.clear(gl.COLOR_BUFFER_BIT);
+
+		const isMobile = width <= 520;
+		gl.uniform2f(uResolution, width, height);
+		gl.uniform1f(uDpr, dpr);
+		gl.uniform1f(uMorph, easeInOutCubic(morphProgress));
+		gl.uniform1f(uTime, now * 0.001);
+		gl.uniform2f(uPointer, pointerPxX, pointerPxY);
+		gl.uniform2f(uPointerVelocity, pointerVelX, pointerVelY);
+		gl.uniform1f(uPointerStrength, pointerStrength);
+		gl.uniform1f(uRadius, isMobile ? 78 : 96);
+		gl.uniform1f(uMaxDisp, isMobile ? 28 : 38);
+		gl.uniform2f(uRippleOrigin, rippleOriginX, rippleOriginY);
+		gl.uniform1f(uRippleAge, rippleAge);
+		gl.uniform3f(uColor0, curC0.r, curC0.g, curC0.b);
+		gl.uniform3f(uColor1, curC1.r, curC1.g, curC1.b);
+
+		gl.drawArrays(gl.POINTS, 0, data.count);
+
+		if (inViewport && tabVisible) {
+			rafId = window.requestAnimationFrame(renderFrame);
+		} else {
+			rafId = 0;
 		}
 	};
 
-	const handleContextLost = () => {
+	const ensureRunning = () => {
+		if (!destroyed && !contextLost && !rafId && inViewport && tabVisible) {
+			lastFrame = performance.now();
+			rafId = window.requestAnimationFrame(renderFrame);
+		}
+	};
+
+	const stopRunning = () => {
+		if (rafId) {
+			window.cancelAnimationFrame(rafId);
+			rafId = 0;
+		}
+	};
+
+	const updatePointerTarget = (clientX: number, clientY: number) => {
+		const rect = canvas.getBoundingClientRect();
+		targetPxX = clientX - (rect.left + rect.width * 0.5);
+		targetPxY = clientY - (rect.top + rect.height * 0.5);
+	};
+
+	const onPointerEnter = (e: PointerEvent) => {
+		if (e.pointerType === 'touch') return;
+		pointerInside = true;
+		updatePointerTarget(e.clientX, e.clientY);
+		pointerPxX = targetPxX;
+		pointerPxY = targetPxY;
+	};
+
+	const onPointerMove = (e: PointerEvent) => {
+		if (e.pointerType === 'touch' && !pointerDown) return;
+		pointerInside = true;
+		updatePointerTarget(e.clientX, e.clientY);
+	};
+
+	const onPointerDown = (e: PointerEvent) => {
+		pointerDown = true;
+		pointerInside = true;
+		downClientX = e.clientX;
+		downClientY = e.clientY;
+		updatePointerTarget(e.clientX, e.clientY);
+		pointerPxX = targetPxX;
+		pointerPxY = targetPxY;
+		rippleOriginX = targetPxX;
+		rippleOriginY = targetPxY;
+		rippleAge = 0;
+	};
+
+	const onPointerUp = (e: PointerEvent) => {
+		const moved = Math.hypot(e.clientX - downClientX, e.clientY - downClientY);
+		if (pointerDown && moved < 10) {
+			targetWord = targetWord === 0 ? 1 : 0;
+			holdElapsedMs = 0;
+		}
+		pointerDown = false;
+		if (e.pointerType === 'touch') {
+			pointerInside = false;
+		}
+	};
+
+	const onPointerLeave = (e: PointerEvent) => {
+		pointerDown = false;
+		if (e.pointerType !== 'touch') {
+			pointerInside = false;
+		}
+	};
+
+	const onResize = () => {
+		const nextWidth = Math.max(280, root.clientWidth);
+		const nextHeight = Math.max(110, root.clientHeight);
+		const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+		const nextAspect = Math.max(0.18, nextHeight / Math.max(1, nextWidth));
+
+		width = nextWidth;
+		height = nextHeight;
+		dpr = nextDpr;
+		canvas.width = Math.round(width * dpr);
+		canvas.height = Math.round(height * dpr);
+
+		if (!data || getTier(width) !== data.tier || Math.abs(nextAspect - data.aspect) > 0.04) {
+			const rebuilt = buildGpuData(width, height);
+			if (rebuilt) {
+				data = rebuilt;
+				uploadData(data);
+			}
+		}
+	};
+
+	const onContextLost = (e: Event) => {
+		e.preventDefault();
+		contextLost = true;
+		stopRunning();
 		delete root.dataset.particleReady;
-		canvas.hidden = true;
-		if (animationFrame) {
-			window.cancelAnimationFrame(animationFrame);
-			animationFrame = 0;
-		}
 	};
 
-	const handleContextRestored = () => {
+	const onContextRestored = () => {
 		if (destroyed) return;
-		resize();
-		canvas.hidden = false;
+		contextLost = false;
+		if (data) uploadData(data);
 		root.dataset.particleReady = 'true';
-		requestRender();
+		ensureRunning();
 	};
 
-	const intersectionObserver = new IntersectionObserver(
+	const io = new IntersectionObserver(
 		([entry]) => {
 			inViewport = entry?.isIntersecting ?? false;
-			if (!inViewport && animationFrame) {
-				window.cancelAnimationFrame(animationFrame);
-				animationFrame = 0;
-			} else {
-				requestRender();
-			}
+			if (inViewport) ensureRunning();
+			else stopRunning();
 		},
 		{ threshold: 0.01 },
 	);
-	const resizeObserver = new ResizeObserver(requestResize);
 
-	root.addEventListener('pointerenter', handlePointerEnter, { passive: true });
-	root.addEventListener('pointermove', handlePointerMove, { passive: true });
-	root.addEventListener('pointerdown', handlePointerDown, { passive: true });
-	root.addEventListener('pointerup', handlePointerEnd, { passive: true });
-	root.addEventListener('pointercancel', handlePointerEnd, { passive: true });
-	root.addEventListener('pointerleave', handlePointerLeave, { passive: true });
-	canvas.addEventListener('webglcontextlost', handleContextLost, { passive: true });
-	canvas.addEventListener('webglcontextrestored', handleContextRestored, {
-		passive: true,
-	});
-	document.addEventListener('visibilitychange', handleVisibilityChange);
-	intersectionObserver.observe(root);
-	resizeObserver.observe(root);
-	resize();
-	renderer.render(scene, camera);
-	canvas.hidden = false;
+	const ro = new ResizeObserver(onResize);
+	const onVisibility = () => {
+		tabVisible = document.visibilityState === 'visible';
+		if (tabVisible) ensureRunning();
+		else stopRunning();
+	};
+
+	canvas.addEventListener('pointerenter', onPointerEnter, { passive: true });
+	canvas.addEventListener('pointermove', onPointerMove, { passive: true });
+	canvas.addEventListener('pointerdown', onPointerDown, { passive: true });
+	window.addEventListener('pointerup', onPointerUp, { passive: true });
+	canvas.addEventListener('pointerleave', onPointerLeave, { passive: true });
+	canvas.addEventListener('webglcontextlost', onContextLost);
+	canvas.addEventListener('webglcontextrestored', onContextRestored);
+	document.addEventListener('visibilitychange', onVisibility);
+	io.observe(root);
+	ro.observe(root);
+
 	root.dataset.particleReady = 'true';
-	requestRender();
+	ensureRunning();
 
 	return () => {
 		destroyed = true;
+		stopRunning();
 		delete root.dataset.particleReady;
-		canvas.hidden = true;
-		if (animationFrame) window.cancelAnimationFrame(animationFrame);
-		if (resizeFrame) window.cancelAnimationFrame(resizeFrame);
-		if (rebuildTimer) window.clearTimeout(rebuildTimer);
-		clearTouchReleaseTimer();
-		root.removeEventListener('pointerenter', handlePointerEnter);
-		root.removeEventListener('pointermove', handlePointerMove);
-		root.removeEventListener('pointerdown', handlePointerDown);
-		root.removeEventListener('pointerup', handlePointerEnd);
-		root.removeEventListener('pointercancel', handlePointerEnd);
-		root.removeEventListener('pointerleave', handlePointerLeave);
-		canvas.removeEventListener('webglcontextlost', handleContextLost);
-		canvas.removeEventListener('webglcontextrestored', handleContextRestored);
-		document.removeEventListener('visibilitychange', handleVisibilityChange);
-		intersectionObserver.disconnect();
-		resizeObserver.disconnect();
-		geometry.dispose();
-		material.dispose();
-		renderer.dispose();
+		canvas.removeEventListener('pointerenter', onPointerEnter);
+		canvas.removeEventListener('pointermove', onPointerMove);
+		canvas.removeEventListener('pointerdown', onPointerDown);
+		window.removeEventListener('pointerup', onPointerUp);
+		canvas.removeEventListener('pointerleave', onPointerLeave);
+		canvas.removeEventListener('webglcontextlost', onContextLost);
+		canvas.removeEventListener('webglcontextrestored', onContextRestored);
+		document.removeEventListener('visibilitychange', onVisibility);
+		io.disconnect();
+		ro.disconnect();
+		gl.deleteBuffer(bufTargetA);
+		gl.deleteBuffer(bufTargetB);
+		gl.deleteBuffer(bufGroups);
+		gl.deleteBuffer(bufSeeds);
+		gl.deleteBuffer(bufSizes);
+		gl.deleteBuffer(bufFlows);
+		gl.deleteProgram(program);
+		gl.deleteShader(vs);
+		gl.deleteShader(fs);
 	};
 }
 
 class ParticleWordmarkElement extends HTMLElement {
-	cleanup?: () => void;
-	disconnected = false;
-	startToken = 0;
-	motionPreference?: MediaQueryList;
+	private cleanup?: () => void;
+	private disconnected = false;
+	private token = 0;
+	private motionQuery?: MediaQueryList;
 
-	async start() {
-		const token = ++this.startToken;
+	private start = async () => {
+		const runToken = ++this.token;
 		try {
 			await document.fonts?.ready;
 		} catch {
-			// System fonts remain available if FontFaceSet readiness fails.
+			// System font metrics remain available.
 		}
 
 		if (
 			this.disconnected ||
-			token !== this.startToken ||
-			this.motionPreference?.matches ||
+			runToken !== this.token ||
+			this.motionQuery?.matches ||
 			this.cleanup
 		) {
 			return;
 		}
-		this.cleanup = initializeWordmark(this);
-	}
 
-	handleMotionPreference = (event: MediaQueryListEvent) => {
-		this.startToken += 1;
+		this.cleanup = initParticleWordmark(this);
+	};
+
+	private handleMotionChange = (event: MediaQueryListEvent) => {
+		this.token += 1;
 		if (event.matches) {
 			this.cleanup?.();
 			this.cleanup = undefined;
@@ -920,26 +837,20 @@ class ParticleWordmarkElement extends HTMLElement {
 
 	connectedCallback() {
 		this.disconnected = false;
-		this.motionPreference = window.matchMedia(
-			'(prefers-reduced-motion: reduce)',
-		);
-		this.motionPreference.addEventListener(
-			'change',
-			this.handleMotionPreference,
-		);
-		if (!this.motionPreference.matches) void this.start();
+		this.motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+		this.motionQuery.addEventListener('change', this.handleMotionChange);
+		if (!this.motionQuery.matches) {
+			void this.start();
+		}
 	}
 
 	disconnectedCallback() {
 		this.disconnected = true;
-		this.startToken += 1;
+		this.token += 1;
 		this.cleanup?.();
 		this.cleanup = undefined;
-		this.motionPreference?.removeEventListener(
-			'change',
-			this.handleMotionPreference,
-		);
-		this.motionPreference = undefined;
+		this.motionQuery?.removeEventListener('change', this.handleMotionChange);
+		this.motionQuery = undefined;
 	}
 }
 
