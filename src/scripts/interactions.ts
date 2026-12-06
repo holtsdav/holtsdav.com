@@ -806,6 +806,12 @@ function initHoverVideos(): void {
 			if (!ok || desiredOpen) {
 				rev.pause();
 				rev.style.opacity = '0';
+				if (!ok && !desiredOpen) {
+					// The reverse clip cannot play: close by swapping to the poster rather than
+					// leaving the preview open with nothing to retry it.
+					void finishClose();
+					return;
+				}
 				phase = 'open';
 				return;
 			}
