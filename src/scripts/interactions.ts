@@ -432,14 +432,15 @@ function initHoverVideos(): void {
 				)
 			: null;
 
-	// Touch screens have no hover: play the clip while its card sits in the middle band
-	// of the viewport, and reverse it once the card scrolls away. The band is set in px
+	// Touch screens have no hover: play the clip while the video itself (not the whole,
+	// much taller card) sits in the middle band of the viewport, and reverse it once it
+	// scrolls away. The band is set in px
 	// because rootMargin percentages are not resolved against the viewport height everywhere.
 	const centerTargets: HTMLElement[] = [];
 	let centerObserver: IntersectionObserver | null = null;
 	const observeCenter = () => {
 		centerObserver?.disconnect();
-		const inset = Math.round(window.innerHeight * 0.35);
+		const inset = Math.round(window.innerHeight * 0.3);
 		centerObserver = new IntersectionObserver(
 			(entries) => {
 				entries.forEach((entry) => {
@@ -601,7 +602,7 @@ function initHoverVideos(): void {
 			void startReverse();
 		});
 
-		const host = trigger as HTMLElement & {
+		const host = container as HTMLElement & {
 			__setCentered?: (centered: boolean) => void;
 		};
 		host.__setCentered = (centered) => {
@@ -623,7 +624,7 @@ function initHoverVideos(): void {
 			resetToPoster();
 		};
 		viewportObserver?.observe(container);
-		if (autoplayOnCenter) centerTargets.push(trigger);
+		if (autoplayOnCenter) centerTargets.push(container);
 	});
 
 	if (autoplayOnCenter) observeCenter();
