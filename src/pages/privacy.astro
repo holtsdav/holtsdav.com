@@ -1,78 +1,165 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import SiteFooter from '../components/SiteFooter.astro';
 ---
 
 <BaseLayout
-	title="Privacy Policy | holtsdav"
+	title="Privacy Policy — holtsdav"
 	description="Privacy Policy for holtsdav.com."
 	robots="noindex, follow"
-	canonical="https://holtsdav.com/privacy/"
-	lang="en"
+	canonical="https://holtsdav.com/privacy"
 >
-	<article class="legal-page shell">
-		<header class="legal-header">
-			<h1>Privacy Policy</h1>
-			<p><em>Last updated: September 2026</em></p>
+	<article class="mx-auto max-w-3xl px-5 pt-32 pb-32 sm:px-8 sm:pt-36 sm:pb-36">
+		<a
+			href="/"
+			class="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
+		>
+			<span aria-hidden="true">←</span>
+			<span>Back</span>
+		</a>
+
+		<header class="mt-8 border-b border-[var(--border-hairline)] pb-6">
+			<h1 class="text-4xl font-extrabold tracking-tight text-[var(--ink-primary)] sm:text-5xl">
+				Privacy Policy
+			</h1>
+			<p class="mt-3 text-sm text-[var(--ink-muted)]">Last updated: September 2026</p>
 		</header>
 
-		<div class="legal-content privacy-content app-privacy-content">
-			<p>This Privacy Policy explains how personal data is handled when you visit <strong>holtsdav.com</strong>.</p>
+		<div class="mt-8 space-y-8 text-[15px] leading-relaxed text-[var(--ink-secondary)]">
+			<p>
+				This Privacy Policy explains how personal data is handled when you visit{' '}
+				<strong class="font-semibold text-[var(--ink-primary)]">holtsdav.com</strong>.
+			</p>
 
-			<section>
-				<h2>1. Data Controller</h2>
+			<section class="space-y-3">
+				<h2 class="text-xl font-bold tracking-tight text-[var(--ink-primary)]">
+					1. Data Controller
+				</h2>
 				<p>The person responsible for processing personal data on this website is:</p>
-				<address>
+				<address class="not-italic text-[var(--ink-primary)]">
 					David Holtschke<br />
 					Arcisstraße 50<br />
 					80799 Munich<br />
 					Germany
 				</address>
-				<p>Email: <a href="mailto:contact@holtsdav.com">contact@holtsdav.com</a></p>
+				<p>
+					Email:{' '}
+					<a
+						href="mailto:contact@holtsdav.com"
+						class="font-medium text-[var(--ink-primary)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-blue-600 dark:hover:text-blue-400"
+					>
+						contact@holtsdav.com
+					</a>
+				</p>
 			</section>
 
-			<section>
-				<h2>2. Website Hosting and Content Delivery Network (Cloudflare)</h2>
-				<p>This website is hosted using <strong>Cloudflare Pages</strong>, a service provided by Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, USA.</p>
-				<p>When you access this website, Cloudflare processes technical connection data required to deliver and secure the site. This may include:</p>
-				<ul>
+			<section class="space-y-3">
+				<h2 class="text-xl font-bold tracking-tight text-[var(--ink-primary)]">
+					2. Website Hosting and Content Delivery Network (Cloudflare)
+				</h2>
+				<p>
+					This website is hosted using{' '}
+					<strong class="font-semibold text-[var(--ink-primary)]">Cloudflare Pages</strong>, a service
+					provided by Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, USA.
+				</p>
+				<p>
+					When you access this website, Cloudflare processes technical connection data required to
+					deliver and secure the site. This may include:
+				</p>
+				<ul class="list-disc space-y-1.5 pl-5">
 					<li>IP address</li>
 					<li>Requested URL / page</li>
 					<li>Date and time of the server request</li>
 					<li>Browser type, version, and operating system</li>
 					<li>Technical request and security headers</li>
 				</ul>
-				<p>The processing of this data is based on <strong>Article 6(1)(f) GDPR</strong>. I have a legitimate interest in ensuring the technically error-free, secure, and performant delivery of my website.</p>
-				<p>I have concluded a Data Processing Agreement (DPA) with Cloudflare. To the extent personal data is transferred to the United States, Cloudflare relies on the EU-U.S. Data Privacy Framework (DPF) and the Standard Contractual Clauses (SCCs) of the European Commission.</p>
-				<p>For further details, consult <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noreferrer">Cloudflare's Privacy Policy</a>.</p>
+				<p>
+					The processing of this data is based on{' '}
+					<strong class="font-semibold text-[var(--ink-primary)]">Article 6(1)(f) GDPR</strong>. I have
+					a legitimate interest in ensuring the technically error-free, secure, and performant delivery
+					of my website.
+				</p>
+				<p>
+					I have concluded a Data Processing Agreement (DPA) with Cloudflare. To the extent personal
+					data is transferred to the United States, Cloudflare relies on the EU-U.S. Data Privacy
+					Framework (DPF) and the Standard Contractual Clauses (SCCs) of the European Commission.
+				</p>
+				<p>
+					For further details, consult{' '}
+					<a
+						href="https://www.cloudflare.com/privacypolicy/"
+						target="_blank"
+						rel="noreferrer"
+						class="font-medium text-[var(--ink-primary)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-blue-600 dark:hover:text-blue-400"
+					>
+						Cloudflare's Privacy Policy
+					</a>
+					.
+				</p>
 			</section>
 
-			<section>
-				<h2>3. Cookies, Analytics, and Tracking</h2>
-				<p>This website does not use advertising cookies, tracking pixels, or advertising frameworks.</p>
-				<p>No web analytics services are enabled (including <strong>Cloudflare Web Analytics</strong>).</p>
-				<p>The contact form uses Cloudflare Turnstile to help prevent automated spam. Turnstile processes technical browser and connection information for this security check.</p>
+			<section class="space-y-3">
+				<h2 class="text-xl font-bold tracking-tight text-[var(--ink-primary)]">
+					3. Cookies, Analytics, and Tracking
+				</h2>
+				<p>
+					This website does not use advertising cookies, tracking pixels, or advertising frameworks.
+				</p>
+				<p>
+					No web analytics services are enabled (including{' '}
+					<strong class="font-semibold text-[var(--ink-primary)]">Cloudflare Web Analytics</strong>).
+				</p>
+				<p>
+					The contact form uses Cloudflare Turnstile to help prevent automated spam. Turnstile processes
+					technical browser and connection information for this security check.
+				</p>
 			</section>
 
-			<section>
-				<h2>4. Contact</h2>
-				<p>If you contact me by email or through the contact form, the personal data you transmit (your name, email address, and message contents) is used to process and respond to your inquiry. Form submissions are processed by a Cloudflare Worker and sent to my email inbox through Cloudflare's email service. The form does not store messages in a website database.</p>
+			<section class="space-y-3">
+				<h2 class="text-xl font-bold tracking-tight text-[var(--ink-primary)]">
+					4. Contact
+				</h2>
+				<p>
+					If you contact me by email or through the contact form, the personal data you transmit (your
+					name, email address, and message contents) is used to process and respond to your inquiry.
+					Form submissions are processed by a Cloudflare Worker and sent to my email inbox through
+					Cloudflare's email service. The form does not store messages in a website database.
+				</p>
 				<p>The legal basis for this processing is:</p>
-				<ul>
-					<li><strong>Article 6(1)(b) GDPR</strong>, if your inquiry relates to fulfilling a contract or pre-contractual measures.</li>
-					<li><strong>Article 6(1)(f) GDPR</strong>, based on my legitimate interest in answering inquiries directed to me.</li>
+				<ul class="list-disc space-y-1.5 pl-5">
+					<li>
+						<strong class="font-semibold text-[var(--ink-primary)]">Article 6(1)(b) GDPR</strong>, if
+						your inquiry relates to fulfilling a contract or pre-contractual measures.
+					</li>
+					<li>
+						<strong class="font-semibold text-[var(--ink-primary)]">Article 6(1)(f) GDPR</strong>,
+						based on my legitimate interest in answering inquiries directed to me.
+					</li>
 				</ul>
-				<p>Your data will be deleted once your inquiry has been resolved, provided no statutory retention obligations (e.g., commercial or tax law) apply.</p>
+				<p>
+					Your data will be deleted once your inquiry has been resolved, provided no statutory retention
+					obligations (e.g., commercial or tax law) apply.
+				</p>
 			</section>
 
-			<section>
-				<h2>5. External Links</h2>
-				<p>This website contains external links to third-party platforms (such as the <strong>Apple App Store, itch.io, GitHub, LinkedIn, X, and Steam</strong>). These are standard outbound hyperlinks, not embedded third-party widgets. When clicking an external link, you leave this website, and the data processing practices of the destination platform apply.</p>
+			<section class="space-y-3">
+				<h2 class="text-xl font-bold tracking-tight text-[var(--ink-primary)]">
+					5. External Links
+				</h2>
+				<p>
+					This website contains external links to third-party platforms (such as the Apple App Store,
+					itch.io, GitHub, LinkedIn, X, and Steam). These are standard outbound hyperlinks, not
+					embedded third-party widgets. When clicking an external link, you leave this website, and the
+					data processing practices of the destination platform apply.
+				</p>
 			</section>
 
-			<section>
-				<h2>6. Your Rights</h2>
+			<section class="space-y-3">
+				<h2 class="text-xl font-bold tracking-tight text-[var(--ink-primary)]">
+					6. Your Rights
+				</h2>
 				<p>Under Chapter III of the GDPR, you have the following rights regarding your personal data:</p>
-				<ul>
+				<ul class="list-disc space-y-1.5 pl-5">
 					<li>Right of access (Art. 15 GDPR)</li>
 					<li>Right to rectification (Art. 16 GDPR)</li>
 					<li>Right to erasure (Art. 17 GDPR)</li>
@@ -80,8 +167,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 					<li>Right to data portability (Art. 20 GDPR)</li>
 					<li>Right to object to processing based on legitimate interests (Art. 21 GDPR)</li>
 				</ul>
-				<p>You also have the right to lodge a complaint with a data protection supervisory authority (Art. 77 GDPR). The competent supervisory authority for Bavaria is the Bayerisches Landesamt für Datenschutzaufsicht (BayLDA), Promenade 18, 91522 Ansbach, Germany.</p>
+				<p>
+					You also have the right to lodge a complaint with a data protection supervisory authority
+					(Art. 77 GDPR). The competent supervisory authority for Bavaria is the Bayerisches Landesamt
+					für Datenschutzaufsicht (BayLDA), Promenade 18, 91522 Ansbach, Germany.
+				</p>
 			</section>
 		</div>
+
+		<SiteFooter class="mt-20" />
 	</article>
 </BaseLayout>

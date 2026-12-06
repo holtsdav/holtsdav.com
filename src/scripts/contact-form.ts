@@ -98,7 +98,10 @@ async function initializeContactForm() {
 		});
 		if (!window.turnstile) throw new Error('Unavailable');
 		widgetId = window.turnstile.render(verification, {
-			sitekey: config.siteKey, action: 'contact', theme: 'dark', size: 'flexible',
+			sitekey: config.siteKey,
+			action: 'contact',
+			theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+			size: 'flexible',
 			callback: (value: string) => {
 				token = value;
 				button.disabled = sending || sent;

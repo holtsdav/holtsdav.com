@@ -1,36 +1,35 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import SiteFooter from '../components/SiteFooter.astro';
 ---
 
-<!--
-	LEGAL-NOTICE TEMPLATE
-
-	Before publishing:
-	- Replace "Not yet received" when the W-IdNr. has been assigned.
-	- Do not publish the personal tax number (Steuernummer).
-	- This template assumes an unregistered sole proprietorship, no regulated
-	  profession and no journalistic-editorial content.
--->
-
 <BaseLayout
-	title="Legal Notice (Impressum) | holtsdav"
+	title="Legal Notice — holtsdav"
 	description="Legal notice and provider information for holtsdav.com."
 	robots="noindex, follow"
-	canonical="https://holtsdav.com/impressum/"
-	lang="en"
+	canonical="https://holtsdav.com/impressum"
 >
-	<article class="legal-page shell">
-		<header class="legal-header">
-			<h1>Legal Notice (Impressum)</h1>
-			<p>Provider information pursuant to Section 5 of the German Digital Services Act (Digitale-Dienste-Gesetz, DDG).</p>
+	<article class="mx-auto max-w-3xl px-5 pt-32 pb-32 sm:px-8 sm:pt-36 sm:pb-36">
+		<a
+			href="/"
+			class="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
+		>
+			<span aria-hidden="true">←</span>
+			<span>Back</span>
+		</a>
+
+		<header class="mt-8 border-b border-[var(--border-hairline)] pb-6">
+			<h1 class="text-4xl font-extrabold tracking-tight text-[var(--ink-primary)] sm:text-5xl">
+				Legal Notice
+			</h1>
 		</header>
 
-		<div class="legal-content">
-			<section>
-				<h2>Provider</h2>
+		<div class="mt-8 space-y-8 text-[15px] leading-relaxed text-[var(--ink-secondary)]">
+			<section class="space-y-3">
+				<h2 class="text-xl font-bold tracking-tight text-[var(--ink-primary)]">Provider</h2>
 				<p>Business name: holtsdav</p>
 				<p>Website operator and responsible person:</p>
-				<address>
+				<address class="not-italic text-[var(--ink-primary)]">
 					David Holtschke<br />
 					Arcisstraße 50<br />
 					80799 München<br />
@@ -38,19 +37,36 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 				</address>
 			</section>
 
-			<section>
-				<h2>Contact</h2>
-				<p>Email: <a href="mailto:contact@holtsdav.com">contact@holtsdav.com</a></p>
-				<p>Contact form: <a href="/contact/#contact-form">Send a message</a></p>
+			<section class="space-y-3">
+				<h2 class="text-xl font-bold tracking-tight text-[var(--ink-primary)]">Contact</h2>
+				<p>
+					Email:{' '}
+					<a
+						href="mailto:contact@holtsdav.com"
+						class="font-medium text-[var(--ink-primary)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-blue-600 dark:hover:text-blue-400"
+					>
+						contact@holtsdav.com
+					</a>
+				</p>
+				<p>
+					Contact form:{' '}
+					<a
+						href="/about/#contact-form"
+						class="font-medium text-[var(--ink-primary)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-blue-600 dark:hover:text-blue-400"
+					>
+						Send a message
+					</a>
+				</p>
 			</section>
 
-			<!--
-				Update this entry when the W-IdNr. has been assigned.
-			-->
-			<section>
-				<h2>Tax and business identification</h2>
+			<section class="space-y-3">
+				<h2 class="text-xl font-bold tracking-tight text-[var(--ink-primary)]">
+					Tax and business identification
+				</h2>
 				<p>Business identification number (W-IdNr.): Not yet received</p>
 			</section>
 		</div>
+
+		<SiteFooter class="mt-20" />
 	</article>
 </BaseLayout>

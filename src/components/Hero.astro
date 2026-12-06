@@ -1,0 +1,105 @@
+---
+import { FLOATING_PROJECT_ICONS } from '../data/portfolio';
+import ParticleWordmark from './ParticleWordmark.astro';
+import ProjectAppIcon from './ProjectAppIcon.astro';
+---
+
+<section
+	id="top"
+	data-section="top"
+	class="relative flex min-h-svh flex-col justify-center overflow-hidden pt-28 pb-20 sm:pt-32 sm:pb-24 lg:pt-36 lg:pb-28"
+>
+	<!-- Sunlit subtle wash + crisp studio grid -->
+	<div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+		<div class="bg-studio-grid absolute inset-0"></div>
+		<div class="absolute top-[-120px] left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(79,70,229,0.1),rgba(59,130,246,0.07)_46%,transparent_72%)] blur-2xl dark:bg-[radial-gradient(ellipse_at_center,rgba(99,102,241,0.16),rgba(59,130,246,0.09)_46%,transparent_72%)]"></div>
+	</div>
+
+	<div class="relative mx-auto w-full max-w-6xl px-5 sm:px-8">
+		<!-- T3 Code-inspired Floating Project App Icons (Desktop Orbit at 1024px+) -->
+		<div
+			id="hero-float-stage"
+			class="hero-float-stage pointer-events-none absolute inset-x-0 -top-2 z-20 hidden h-[400px] lg:block"
+			aria-label="Featured projects"
+		>
+			{FLOATING_PROJECT_ICONS.map((item) => (
+				<div
+					class="hero-float-mark pointer-events-auto absolute hover:z-30 focus-within:z-30"
+					style={`--x: ${item.xDesktop}; --y: ${item.yDesktop}; --s: ${item.size}px; --depth: ${item.depth};`}
+				>
+					<div class="hero-float-bob h-full w-full" style={`--bob-dur: ${item.bobDuration};`}>
+						<div class="hero-float-sway h-full w-full" style={`--sway-dur: ${item.swayDuration};`}>
+							<a
+								href={item.project.href}
+								data-float-card
+								aria-label={`${item.project.title} — ${item.project.platform}`}
+								class="hero-float-card group relative block h-full w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-500"
+								style={`--rot: ${item.rot}; --fx: ${item.fx}; --fy: ${item.fy}; --delay: ${item.delayMs}ms;`}
+							>
+								<ProjectAppIcon project={item.project} size="fill" loading="eager" />
+
+								<span class="pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-black/[0.08] bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-zinc-900 opacity-0 shadow-md transition-all duration-200 group-hover:translate-y-0.5 group-hover:opacity-100 group-focus-visible:translate-y-0.5 group-focus-visible:opacity-100 dark:border-white/15 dark:bg-zinc-900/95 dark:text-white">
+									{item.project.title}
+								</span>
+							</a>
+						</div>
+					</div>
+				</div>
+			))}
+		</div>
+
+		<!-- Centered Interactive Particle Wordmark + Editorial Tagline -->
+		<div class="relative z-10 mx-auto max-w-3xl text-center">
+			<ParticleWordmark />
+
+			<p class="mt-1 text-center text-[var(--ink-primary)]">
+				<span class="block text-xl font-bold tracking-[-0.03em] sm:text-2xl lg:text-[1.75rem]">
+					Software &amp; iOS apps
+				</span>
+				<span class="font-serif-editorial mt-0.5 block text-2xl font-normal italic tracking-[-0.01em] text-[var(--ink-secondary)] sm:text-3xl lg:text-[2.15rem]">
+					crafted with care.
+				</span>
+			</p>
+
+			<!-- GetHoy dual-label text-swap CTAs -->
+			<div class="mt-8 flex flex-wrap items-center justify-center gap-3.5">
+				<a
+					href="#ios-apps"
+					class="swap-btn inline-flex h-12 items-center rounded-full bg-[var(--ink-primary)] px-7 text-sm font-semibold text-[var(--bg-canvas)] shadow-[0_14px_28px_-10px_rgba(23,23,27,0.3)] transition hover:-translate-y-0.5 dark:shadow-[0_14px_28px_-10px_rgba(0,0,0,0.65)]"
+				>
+					<span class="swap-track">
+						<span class="swap-a">View work</span>
+						<span class="swap-b" aria-hidden="true">7 projects ↓</span>
+					</span>
+				</a>
+
+				<a
+					href="/about"
+					class="swap-btn inline-flex h-12 items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] px-7 text-sm font-semibold text-[var(--ink-primary)] shadow-xs transition hover:-translate-y-0.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.06]"
+				>
+					<span class="swap-track">
+						<span class="swap-a">About me</span>
+						<span class="swap-b" aria-hidden="true">Say hello →</span>
+					</span>
+				</a>
+			</div>
+
+			<!-- Compact responsive project icon strip on screens < 1024px -->
+			<div class="mt-10 flex flex-nowrap items-center justify-center gap-2.5 sm:gap-4 lg:hidden" aria-label="Featured projects">
+				{FLOATING_PROJECT_ICONS.map((item) => (
+					<a
+						href={item.project.href}
+						aria-label={`${item.project.title} — ${item.project.platform}`}
+						class="group relative block h-9 w-9 shrink-0 rounded-[26%] transition-transform duration-200 hover:z-10 hover:-translate-y-0.5 hover:scale-110 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-500 active:scale-95 sm:h-11 sm:w-11"
+					>
+						<ProjectAppIcon project={item.project} size="fill" loading="eager" />
+
+						<span class="pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-black/[0.08] bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-zinc-900 opacity-0 shadow-md transition-all duration-200 group-hover:translate-y-0.5 group-hover:opacity-100 group-focus-visible:translate-y-0.5 group-focus-visible:opacity-100 dark:border-white/15 dark:bg-zinc-900/95 dark:text-white">
+							{item.project.title}
+						</span>
+					</a>
+				))}
+			</div>
+		</div>
+	</div>
+</section>

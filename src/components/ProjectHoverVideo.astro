@@ -1,0 +1,57 @@
+---
+import type { ProjectHoverVideoConfig } from '../data/portfolio';
+
+interface Props {
+	video: ProjectHoverVideoConfig;
+	class?: string;
+}
+
+const { video, class: className } = Astro.props;
+---
+
+<div
+	data-hover-video
+	class:list={[
+		'relative flex h-60 items-center justify-center overflow-hidden rounded-[20px] bg-gradient-to-br from-[#F4F2EC] via-[#F7F6F2] to-[#ECEEF6] p-3 ring-1 ring-inset ring-black/[0.04] dark:from-[#1B1D29] dark:via-[#161823] dark:to-[#1C1A29] dark:ring-white/[0.06]',
+		className,
+	]}
+>
+	<div class="relative h-full w-full">
+		<img
+			data-hover-video-poster
+			src={video.posterSrc}
+			alt={video.alt}
+			width={video.width}
+			height={video.height}
+			loading="lazy"
+			decoding="async"
+			class="pointer-events-none absolute inset-0 z-10 h-full w-full object-contain opacity-100"
+		/>
+		<video
+			data-hover-video-fwd
+			data-src-webm={video.forwardWebmSrc}
+			data-src-mov={video.forwardMovSrc}
+			width={video.width}
+			height={video.height}
+			preload="none"
+			muted
+			playsinline
+			disablepictureinpicture
+			aria-hidden="true"
+			class="pointer-events-none absolute inset-0 z-20 h-full w-full object-contain opacity-0"
+		></video>
+		<video
+			data-hover-video-rev
+			data-src-webm={video.reverseWebmSrc}
+			data-src-mov={video.reverseMovSrc}
+			width={video.width}
+			height={video.height}
+			preload="none"
+			muted
+			playsinline
+			disablepictureinpicture
+			aria-hidden="true"
+			class="pointer-events-none absolute inset-0 z-20 h-full w-full object-contain opacity-0"
+		></video>
+	</div>
+</div>

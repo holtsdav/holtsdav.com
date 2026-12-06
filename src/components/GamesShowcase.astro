@@ -1,0 +1,67 @@
+---
+import { GAMES_PROJECTS } from '../data/portfolio';
+import ProjectAppIcon from './ProjectAppIcon.astro';
+import ProjectPreviewPlaceholder from './ProjectPreviewPlaceholder.astro';
+import ProjectCardActions from './ProjectCardActions.astro';
+---
+
+<section
+	id="games"
+	data-section="games"
+	class="reveal-section border-t border-[var(--border-hairline)] bg-[var(--bg-band)]/45 py-20 sm:py-28"
+>
+	<div class="mx-auto max-w-6xl px-5 sm:px-8">
+		<div class="mb-12">
+			<h2 class="text-3xl font-extrabold tracking-tight text-[var(--ink-primary)] sm:text-4xl">
+				Games
+			</h2>
+			<p class="mt-2 text-base text-[var(--ink-secondary)]">
+				Small arcade projects and playful experiments.
+			</p>
+		</div>
+
+		<div class="grid grid-cols-1 gap-6">
+			{GAMES_PROJECTS.map((project) => (
+				<article
+					class="group grid grid-cols-1 gap-6 rounded-[28px] border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3 shadow-xs transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_24px_48px_-18px_rgba(15,23,42,0.14)] dark:hover:shadow-[0_24px_48px_-18px_rgba(0,0,0,0.65)] lg:grid-cols-12"
+				>
+					<ProjectPreviewPlaceholder project={project} class="lg:col-span-6" />
+
+					<div class="flex flex-col justify-between px-2 py-2 lg:col-span-6 lg:py-4 lg:pr-4">
+						<div>
+							<div class="flex items-center gap-3.5">
+								{(project.appIconSrc || project.glyphIsLogo) && <ProjectAppIcon project={project} />}
+								<div class="min-w-0">
+									<h3 class="truncate text-xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-2xl">
+										<a href={project.href} class="underline-offset-4 hover:underline">
+											{project.title}
+										</a>
+									</h3>
+									<p class="text-xs font-medium text-[var(--ink-muted)]">
+										{project.platform}
+									</p>
+								</div>
+							</div>
+
+							<p class="mt-4 text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-base">
+								{project.tagline}
+							</p>
+
+							<div class="mt-4 flex flex-wrap gap-1.5">
+								{project.stack.map((tech) => (
+									<span class="rounded-full border border-[var(--border-hairline)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
+										{tech}
+									</span>
+								))}
+							</div>
+						</div>
+
+						<div class="mt-6 border-t border-[var(--border-hairline)] pt-4">
+							<ProjectCardActions project={project} />
+						</div>
+					</div>
+				</article>
+			))}
+		</div>
+	</div>
+</section>

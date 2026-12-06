@@ -1,17 +1,48 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { PROJECT_ROUTE_ALIASES } from '../data/project-routes.mjs';
 ---
 
-<BaseLayout
-	title="Page not found | holtsdav"
-	description="The requested page could not be found."
-	robots="noindex, follow"
->
-	<section class="not-found-page shell" aria-labelledby="not-found-title">
-		<div class="not-found-content">
-			<h1 id="not-found-title">Page not found</h1>
-			<p>The page you are looking for does not exist or has been moved.</p>
-			<a class="button button-primary" href="/">Back to home</a>
-		</div>
+<script is:inline define:vars={{ routeAliases: PROJECT_ROUTE_ALIASES }}>
+	(() => {
+		const trimmed = window.location.pathname.replace(/^\/+|\/+$/g, '');
+		if (!trimmed || trimmed.includes('/')) return;
+
+		let decoded = trimmed;
+		try {
+			decoded = decodeURIComponent(trimmed);
+		} catch {
+			decoded = trimmed;
+		}
+
+		const key = decoded.toLowerCase().replace(/[-_\s]+/g, '');
+		const canonical = routeAliases[key];
+		if (canonical) {
+			document.documentElement.style.display = 'none';
+			window.location.replace(`/${canonical}${window.location.search}${window.location.hash}`);
+		}
+	})();
+</script>
+
+<BaseLayout title="404 — holtsdav">
+	<section class="mx-auto flex min-h-[75vh] max-w-xl flex-col items-center justify-center px-6 pt-28 pb-32 text-center sm:pb-36">
+		<span class="font-mono-meta rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-1 text-xs text-[var(--ink-muted)]">
+			404
+		</span>
+		<h1 class="mt-6 text-4xl font-extrabold tracking-tight sm:text-5xl">
+			Page not found
+		</h1>
+		<p class="mt-4 text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-base">
+			The page you were looking for could not be found.
+		</p>
+		<a
+			href="/"
+			class="swap-btn mt-8 inline-flex h-11 items-center rounded-full bg-[var(--ink-primary)] px-6 text-sm font-semibold text-[var(--bg-canvas)] shadow-sm transition hover:-translate-y-0.5"
+		>
+			<span class="swap-track">
+				<span class="swap-a">Back home</span>
+				<span class="swap-b" aria-hidden="true">Go home →</span>
+			</span>
+		</a>
 	</section>
 </BaseLayout>
