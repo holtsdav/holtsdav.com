@@ -27,6 +27,13 @@ export interface ProjectHoverVideoConfig {
 	alt: string;
 }
 
+export interface ProjectPreviewImageConfig {
+	src: string;
+	width: number;
+	height: number;
+	alt: string;
+}
+
 export interface PortfolioProject {
 	slug: string;
 	href: string;
@@ -40,6 +47,7 @@ export interface PortfolioProject {
 	accent: string;
 	demoKind: ProjectDemoKind;
 	hoverVideo?: ProjectHoverVideoConfig;
+	previewImage?: ProjectPreviewImageConfig;
 	iconAccentFrom: string;
 	iconAccentTo: string;
 	iconGlyph: ProjectIconGlyph;
@@ -136,7 +144,7 @@ export const IOS_PROJECTS: PortfolioProject[] = [
 		appIconSrc: '/app-icons/glassicons-light.webp',
 		appIconDarkSrc: '/app-icons/glassicons-dark.webp',
 		githubHref: 'https://github.com/holtsdav',
-		appStoreHref: 'https://apps.apple.com',
+		appStoreHref: 'https://apps.apple.com/app/id6834382092',
 	},
 	{
 		slug: 'BudgetCard',
@@ -226,6 +234,12 @@ export const GAMES_PROJECTS: PortfolioProject[] = [
 		stack: ['Soon', 'Soon', 'Soon'],
 		accent: '#F59E0B',
 		demoKind: 'roguecolor',
+		previewImage: {
+			src: '/previews/roguecolor.webp',
+			width: 630,
+			height: 500,
+			alt: 'Rogue Color game title screen preview',
+		},
 		iconAccentFrom: '#FBBF24',
 		iconAccentTo: '#EA580C',
 		iconGlyph: 'palette',

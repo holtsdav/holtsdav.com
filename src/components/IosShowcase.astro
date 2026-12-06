@@ -1,6 +1,7 @@
 ---
 import { IOS_PROJECTS } from '../data/portfolio';
 import ProjectAppIcon from './ProjectAppIcon.astro';
+import ProjectPreviewImage from './ProjectPreviewImage.astro';
 import ProjectPreviewPlaceholder from './ProjectPreviewPlaceholder.astro';
 import ProjectCardActions from './ProjectCardActions.astro';
 import ProjectHoverVideo from './ProjectHoverVideo.astro';
@@ -31,6 +32,8 @@ import ProjectHoverVideo from './ProjectHoverVideo.astro';
 					<div>
 						{project.hoverVideo ? (
 							<ProjectHoverVideo video={project.hoverVideo} />
+						) : project.previewImage ? (
+							<ProjectPreviewImage image={project.previewImage} />
 						) : (
 							<ProjectPreviewPlaceholder project={project} />
 						)}

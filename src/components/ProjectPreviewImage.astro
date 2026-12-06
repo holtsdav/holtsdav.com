@@ -1,0 +1,35 @@
+---
+import type { ProjectPreviewImageConfig } from '../data/portfolio';
+
+interface Props {
+	image: ProjectPreviewImageConfig;
+	/** Preserve the image's natural aspect ratio instead of using the fixed card preview height. */
+	preserveAspect?: boolean;
+	class?: string;
+}
+
+const { image, preserveAspect = false, class: className } = Astro.props;
+---
+
+<div
+	class:list={[
+		'relative overflow-hidden rounded-[20px] bg-zinc-200/70 dark:bg-zinc-800/70',
+		!preserveAspect && 'h-60',
+		className,
+	]}
+	style={preserveAspect ? `aspect-ratio: ${image.width} / ${image.height};` : undefined}
+>
+	<img
+		src={image.src}
+		alt={image.alt}
+		width={image.width}
+		height={image.height}
+		loading="lazy"
+		decoding="async"
+		class="block h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+	/>
+	<span
+		aria-hidden="true"
+		class="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-black/[0.06] dark:ring-white/[0.08]"
+	></span>
+</div>
