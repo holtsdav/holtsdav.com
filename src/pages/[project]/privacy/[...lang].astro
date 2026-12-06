@@ -11,10 +11,10 @@ const policyFiles = import.meta.glob<string>('../../../content/privacy/*.html', 
 
 const LANGUAGE_LABELS: Record<string, string> = { en: 'English', de: 'Deutsch', es: 'Español' };
 
-const PAGE_TEXT: Record<string, { title: string; back: string; updated: string; switcher: string }> = {
-	en: { title: 'Privacy Policy', back: 'Back', updated: 'Last updated: September 7, 2026', switcher: 'Language' },
-	de: { title: 'Datenschutzerklärung', back: 'Zurück', updated: 'Zuletzt aktualisiert: 7. September 2026', switcher: 'Sprache' },
-	es: { title: 'Política de privacidad', back: 'Volver', updated: 'Última actualización: 7 de septiembre de 2026', switcher: 'Idioma' },
+const PAGE_TEXT: Record<string, { title: string; back: string; updated: string; switcher: string; locale: string }> = {
+	en: { title: 'Privacy Policy', back: 'Back', updated: 'Last updated:', switcher: 'Language', locale: 'en-US' },
+	de: { title: 'Datenschutzerklärung', back: 'Zurück', updated: 'Zuletzt aktualisiert:', switcher: 'Sprache', locale: 'de-DE' },
+	es: { title: 'Política de privacidad', back: 'Volver', updated: 'Última actualización:', switcher: 'Idioma', locale: 'es-ES' },
 };
 
 export function getStaticPaths() {
@@ -36,6 +36,9 @@ const text = PAGE_TEXT[lang];
 const policyHtml = policyFiles[`../../../content/privacy/${route.slug.toLowerCase()}-${lang}.html`];
 if (!policyHtml) throw new Error(`Missing privacy policy content for ${route.slug} (${lang})`);
 const currentPath = privacyPolicyPath(route.slug, lang);
+const updatedDate = new Intl.DateTimeFormat(text.locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
+	new Date(`${route.updated}T00:00:00Z`),
+);
 ---
 
 <BaseLayout
@@ -60,7 +63,9 @@ const currentPath = privacyPolicyPath(route.slug, lang);
 				<h1 class="mt-1 text-4xl font-extrabold tracking-tight text-[var(--ink-primary)] sm:text-5xl">
 					{text.title}
 				</h1>
-				<p class="mt-3 text-sm text-[var(--ink-muted)]">{text.updated}</p>
+				<p class="mt-3 text-sm text-[var(--ink-muted)]">
+					{text.updated} <time datetime={route.updated}>{updatedDate}</time>
+				</p>
 			</div>
 
 			{route.languages.length > 1 && (

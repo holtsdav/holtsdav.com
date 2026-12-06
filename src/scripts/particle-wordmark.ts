@@ -46,6 +46,7 @@ const VERTEX_SHADER = `
 	attribute float aFlow;
 
 	uniform vec2 uResolution;
+	uniform float uLayoutWidth;
 	uniform float uDpr;
 	uniform float uMorph;
 	uniform float uTime;
@@ -60,6 +61,7 @@ const VERTEX_SHADER = `
 	uniform vec3 uColor1;
 
 	varying vec3 vColor;
+	varying float vEdge;
 
 	void main() {
 		float stagger = (aSeed - 0.5) * 0.16;
@@ -67,8 +69,8 @@ const VERTEX_SHADER = `
 		float env = sin(localMorph * 3.14159265);
 		float dir = aGroup < 0.5 ? -1.0 : 1.0;
 
-		vec2 fromPx = aTargetA * uResolution.x;
-		vec2 toPx = aTargetB * uResolution.x;
+		vec2 fromPx = aTargetA * uLayoutWidth;
+		vec2 toPx = aTargetB * uLayoutWidth;
 		vec2 ribbonOffset = vec2(
 			sin(localMorph * 6.2831853 + aFlow * 6.2831853) * 7.5,
 			dir * (14.0 + aSeed * 11.0) * sin(localMorph * 3.14159265 + aFlow * 1.4)
@@ -108,7 +110,10 @@ const VERTEX_SHADER = `
 		vec2 rippleFlow = (rDir * 22.0 + vec2(-rDir.y, rDir.x) * 8.0) * ringBand * waveFade * (0.8 + aSeed * 0.4);
 
 		vec2 finalPx = base + pointerFlow + rippleFlow;
-		vec2 clip = ((uResolution * 0.5 + finalPx) / uResolution) * 2.0 - 1.0;
+		vec2 screenPx = uResolution * 0.5 + finalPx;
+		vec2 clip = (screenPx / uResolution) * 2.0 - 1.0;
+		vec2 edgeDist = min(screenPx, uResolution - screenPx);
+		vEdge = smoothstep(0.0, 26.0, min(edgeDist.x, edgeDist.y));
 		gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
 		gl_PointSize = aSize * uDpr;
 
@@ -120,11 +125,12 @@ const VERTEX_SHADER = `
 const FRAGMENT_SHADER = `
 	precision mediump float;
 	varying vec3 vColor;
+	varying float vEdge;
 
 	void main() {
 		vec2 d = gl_PointCoord - vec2(0.5);
 		float dist = length(d) * 2.0;
-		float alpha = 1.0 - smoothstep(0.55, 1.0, dist);
+		float alpha = (1.0 - smoothstep(0.55, 1.0, dist)) * vEdge;
 		if (alpha < 0.02) discard;
 		gl_FragColor = vec4(vColor, alpha * 0.94);
 	}
@@ -453,15 +459,19 @@ function initParticleWordmark(root: HTMLElement): () => void {
 		return () => {};
 	}
 
+	// `width`/`height` describe the layout box the wordmark is laid out in; the canvas
+	// is larger (it bleeds past the box) so displaced particles are not clipped.
 	let width = Math.max(280, root.clientWidth);
 	let height = Math.max(110, root.clientHeight);
+	let canvasWidth = Math.max(width, canvas.clientWidth);
+	let canvasHeight = Math.max(height, canvas.clientHeight);
 	let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
 	let data = buildGpuData(width, height);
 	if (!data) return () => {};
 
-	canvas.width = Math.round(width * dpr);
-	canvas.height = Math.round(height * dpr);
+	canvas.width = Math.round(canvasWidth * dpr);
+	canvas.height = Math.round(canvasHeight * dpr);
 
 	const bufTargetA = gl.createBuffer();
 	const bufTargetB = gl.createBuffer();
@@ -518,6 +528,7 @@ function initParticleWordmark(root: HTMLElement): () => void {
 	uploadData(data);
 
 	const uResolution = gl.getUniformLocation(program, 'uResolution');
+	const uLayoutWidth = gl.getUniformLocation(program, 'uLayoutWidth');
 	const uDpr = gl.getUniformLocation(program, 'uDpr');
 	const uMorph = gl.getUniformLocation(program, 'uMorph');
 	const uTime = gl.getUniformLocation(program, 'uTime');
@@ -618,7 +629,8 @@ function initParticleWordmark(root: HTMLElement): () => void {
 		gl.clear(gl.COLOR_BUFFER_BIT);
 
 		const isMobile = width <= 520;
-		gl.uniform2f(uResolution, width, height);
+		gl.uniform2f(uResolution, canvasWidth, canvasHeight);
+		gl.uniform1f(uLayoutWidth, width);
 		gl.uniform1f(uDpr, dpr);
 		gl.uniform1f(uMorph, easeInOutCubic(morphProgress));
 		gl.uniform1f(uTime, now * 0.001);
@@ -656,7 +668,7 @@ function initParticleWordmark(root: HTMLElement): () => void {
 	};
 
 	const updatePointerTarget = (clientX: number, clientY: number) => {
-		const rect = canvas.getBoundingClientRect();
+		const rect = root.getBoundingClientRect();
 		targetPxX = clientX - (rect.left + rect.width * 0.5);
 		targetPxY = clientY - (rect.top + rect.height * 0.5);
 	};
@@ -720,9 +732,11 @@ function initParticleWordmark(root: HTMLElement): () => void {
 
 		width = nextWidth;
 		height = nextHeight;
+		canvasWidth = Math.max(width, canvas.clientWidth);
+		canvasHeight = Math.max(height, canvas.clientHeight);
 		dpr = nextDpr;
-		canvas.width = Math.round(width * dpr);
-		canvas.height = Math.round(height * dpr);
+		canvas.width = Math.round(canvasWidth * dpr);
+		canvas.height = Math.round(canvasHeight * dpr);
 
 		if (!data || getTier(width) !== data.tier || Math.abs(nextAspect - data.aspect) > 0.04) {
 			const rebuilt = buildGpuData(width, height);
@@ -764,12 +778,12 @@ function initParticleWordmark(root: HTMLElement): () => void {
 		else stopRunning();
 	};
 
-	canvas.addEventListener('pointerenter', onPointerEnter, { passive: true });
-	canvas.addEventListener('pointermove', onPointerMove, { passive: true });
-	canvas.addEventListener('pointerdown', onPointerDown, { passive: true });
+	root.addEventListener('pointerenter', onPointerEnter, { passive: true });
+	root.addEventListener('pointermove', onPointerMove, { passive: true });
+	root.addEventListener('pointerdown', onPointerDown, { passive: true });
 	window.addEventListener('pointerup', onPointerUp, { passive: true });
-	canvas.addEventListener('pointerleave', onPointerLeave, { passive: true });
-	canvas.addEventListener('pointercancel', onPointerCancel, { passive: true });
+	root.addEventListener('pointerleave', onPointerLeave, { passive: true });
+	root.addEventListener('pointercancel', onPointerCancel, { passive: true });
 	canvas.addEventListener('webglcontextlost', onContextLost);
 	canvas.addEventListener('webglcontextrestored', onContextRestored);
 	document.addEventListener('visibilitychange', onVisibility);
@@ -783,12 +797,12 @@ function initParticleWordmark(root: HTMLElement): () => void {
 		destroyed = true;
 		stopRunning();
 		delete root.dataset.particleReady;
-		canvas.removeEventListener('pointerenter', onPointerEnter);
-		canvas.removeEventListener('pointermove', onPointerMove);
-		canvas.removeEventListener('pointerdown', onPointerDown);
+		root.removeEventListener('pointerenter', onPointerEnter);
+		root.removeEventListener('pointermove', onPointerMove);
+		root.removeEventListener('pointerdown', onPointerDown);
 		window.removeEventListener('pointerup', onPointerUp);
-		canvas.removeEventListener('pointerleave', onPointerLeave);
-		canvas.removeEventListener('pointercancel', onPointerCancel);
+		root.removeEventListener('pointerleave', onPointerLeave);
+		root.removeEventListener('pointercancel', onPointerCancel);
 		canvas.removeEventListener('webglcontextlost', onContextLost);
 		canvas.removeEventListener('webglcontextrestored', onContextRestored);
 		document.removeEventListener('visibilitychange', onVisibility);

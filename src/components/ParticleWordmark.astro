@@ -1,5 +1,5 @@
 <particle-wordmark
-	class="particle-wordmark relative mx-auto block h-[118px] w-full max-w-[780px] select-none sm:h-[145px] lg:h-[168px]"
+	class="particle-wordmark relative mx-auto block h-[136px] w-full max-w-[780px] cursor-pointer select-none sm:h-[145px] lg:h-[168px]"
 >
 	<h1
 		id="hero-title"
@@ -9,10 +9,10 @@
 		<span class="wordmark-holts">holts</span><span class="wordmark-dav">dav</span>
 	</h1>
 
+	<!-- The canvas bleeds past the layout box so particles pushed by the pointer fade out instead of being clipped. -->
 	<canvas
 		aria-hidden="true"
-		class="absolute inset-0 block h-full w-full cursor-pointer opacity-0 transition-opacity duration-300"
-		style="touch-action: pan-y;"
+		class="wordmark-canvas pointer-events-none absolute block opacity-0 transition-opacity duration-300"
 	></canvas>
 </particle-wordmark>
 
@@ -37,8 +37,32 @@
 		opacity: 0;
 	}
 
+	/* A canvas is a replaced element: opposing insets do not stretch it, so size it explicitly. */
+	.wordmark-canvas {
+		--bleed-x: 1.25rem;
+		--bleed-y: 3rem;
+		left: calc(var(--bleed-x) * -1);
+		top: calc(var(--bleed-y) * -1);
+		width: calc(100% + var(--bleed-x) * 2);
+		height: calc(100% + var(--bleed-y) * 2);
+	}
+
+	@media (min-width: 640px) {
+		.wordmark-canvas {
+			--bleed-x: 2rem;
+			--bleed-y: 3.5rem;
+		}
+	}
+
 	particle-wordmark[data-particle-ready="true"] canvas {
 		opacity: 1;
+	}
+
+	/* Let touch drags play with the particles instead of scrolling the page. */
+	particle-wordmark[data-particle-ready="true"] {
+		touch-action: none;
+		-webkit-touch-callout: none;
+		-webkit-tap-highlight-color: transparent;
 	}
 
 	@media (prefers-reduced-motion: reduce) {

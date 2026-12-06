@@ -106,77 +106,6 @@
 	animation: word-unblur 0.65s var(--ease-spring) calc(var(--i, 0) * 55ms + 80ms) forwards;
 }
 
-/* T3 Code floating squircle entrance + subtle pointer parallax */
-@keyframes mark-in {
-	0% {
-		opacity: 0;
-		transform: translate(var(--fx, 0px), var(--fy, 0px)) rotate(calc(var(--rot, 0deg) + 24deg)) scale(0.6);
-	}
-	100% {
-		opacity: 1;
-		transform: translate(0, 0) rotate(var(--rot, 0deg)) scale(1);
-	}
-}
-
-@keyframes cf-bob {
-	0% {
-		transform: translateY(-2px);
-	}
-	100% {
-		transform: translateY(2px);
-	}
-}
-
-@keyframes cf-sway {
-	0% {
-		transform: translateX(-1.5px) rotate(-0.7deg);
-	}
-	100% {
-		transform: translateX(1.5px) rotate(0.7deg);
-	}
-}
-
-.hero-float-stage {
-	--px: 0px;
-	--py: 0px;
-}
-
-.hero-float-mark {
-	left: calc(50% + var(--x));
-	top: var(--y);
-	width: var(--s);
-	height: var(--s);
-	margin-left: calc(var(--s) / -2);
-	translate: calc(var(--px) * var(--depth, 0.5)) calc(var(--py) * var(--depth, 0.5));
-	transition: translate 0.7s var(--ease-spring);
-}
-
-.hero-float-bob {
-	animation: cf-bob var(--bob-dur, 3.8s) ease-in-out infinite alternate;
-}
-
-.hero-float-sway {
-	animation: cf-sway var(--sway-dur, 5.1s) ease-in-out infinite alternate;
-}
-
-.hero-float-card {
-	border-radius: 26%;
-	transform: rotate(var(--rot, 0deg));
-	transition: transform 0.35s var(--ease-bounce), box-shadow 0.35s ease;
-}
-
-.js-ready .hero-float-card {
-	animation: mark-in 0.95s var(--ease-spring) var(--delay, 0.35s) both;
-}
-
-.hero-float-mark:hover .hero-float-card {
-	transform: rotate(0deg) scale(1.1) translateY(-4px);
-}
-
-.hero-float-mark.is-popped .hero-float-card {
-	transform: rotate(0deg) scale(1.16) translateY(-7px);
-}
-
 /* GetHoy dual-label text-swap button */
 .swap-btn {
 	position: relative;
@@ -317,6 +246,20 @@
 .dock-item-btn {
 	transition: transform 0.28s var(--ease-bounce), color 0.2s ease;
 	transform-origin: bottom center;
+	-webkit-tap-highlight-color: transparent;
+	-webkit-touch-callout: none;
+}
+
+/* Touch: the finger scrubs across the dock (magnification follows it), so the page must not scroll from here. */
+#section-dock {
+	touch-action: none;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+/* While a finger is down, follow it tightly; the bounce transition plays on release. */
+#section-dock.is-touching .dock-item-btn {
+	transition: transform 0.12s ease-out, color 0.2s ease;
 }
 
 .dock-folder-flap {
@@ -324,10 +267,16 @@
 	transition: transform 0.3s var(--ease-bounce);
 }
 
-.dock-item-btn:hover .dock-folder-flap,
 .dock-item-btn[data-active="true"] .dock-folder-flap,
 .dock-item-btn[aria-expanded="true"] .dock-folder-flap {
 	transform: perspective(160px) rotateX(-26deg) translateY(1px);
+}
+
+/* Hover-only so the flap does not stick open after a tap on touch screens. */
+@media (hover: hover) {
+	.dock-item-btn:hover .dock-folder-flap {
+		transform: perspective(160px) rotateX(-26deg) translateY(1px);
+	}
 }
 
 @keyframes dock-popover-in {
@@ -355,17 +304,12 @@
 		scroll-behavior: auto;
 	}
 	.js-ready .hero-word,
-	.js-ready .hero-float-card,
-	.hero-float-bob,
-	.hero-float-sway,
 	.hf-sonar-ring,
 	.dock-popover[data-open="true"] {
 		animation: none !important;
 		opacity: 1 !important;
 		filter: none !important;
 	}
-	.hero-float-mark,
-	.hero-float-card,
 	.dock-item-btn,
 	.dock-folder-flap,
 	.swap-btn .swap-a,
