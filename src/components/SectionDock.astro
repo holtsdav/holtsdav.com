@@ -89,7 +89,7 @@ const initialActiveItem =
 			class="dock-item-btn group relative flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[var(--ink-secondary)] focus-visible:outline-2 focus-visible:outline-blue-500 data-[active=true]:text-[var(--ink-primary)]"
 		>
 			<span
-				class="grid h-8 w-8 place-items-center rounded-[10px] shadow-xs transition-shadow duration-200 group-hover:shadow-md sm:h-9 sm:w-9"
+				class="grid h-8 w-8 place-items-center drop-shadow-xs sm:h-9 sm:w-9"
 				aria-hidden="true"
 			>
 				<svg viewBox="0 0 40 40" class="h-full w-full">
@@ -99,12 +99,14 @@ const initialActiveItem =
 							<stop offset="100%" stop-color="#F43F5E" />
 						</linearGradient>
 					</defs>
-					<rect width="40" height="40" rx="11" fill="url(#dock-home-g)" />
+					<!-- Inset to the folders' 30px footprint so Home does not look larger than them. -->
+					<rect x="5" y="5" width="30" height="30" rx="8.5" fill="url(#dock-home-g)" />
 					<path
 						d="M11 20.5 20 12l9 8.5M14 18.5V28h4.5v-5h3v5H26v-9.5"
+						transform="translate(20 20) scale(0.75) translate(-20 -20)"
 						fill="none"
 						stroke="#fff"
-						stroke-width="2.4"
+						stroke-width="2.8"
 						stroke-linecap="round"
 						stroke-linejoin="round"
 					/>
@@ -134,7 +136,7 @@ const initialActiveItem =
 					class="dock-item-btn group relative flex cursor-pointer flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[var(--ink-secondary)] focus-visible:outline-2 focus-visible:outline-blue-500 data-[active=true]:text-[var(--ink-primary)]"
 				>
 					<span
-						class="grid h-8 w-8 place-items-center rounded-[10px] shadow-xs transition-shadow duration-200 group-hover:shadow-md sm:h-9 sm:w-9"
+						class="grid h-8 w-8 place-items-center drop-shadow-xs sm:h-9 sm:w-9"
 						aria-hidden="true"
 					>
 						<svg viewBox="0 0 40 40" class="h-full w-full overflow-visible">

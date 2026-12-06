@@ -372,7 +372,9 @@ function initHoverVideos(): void {
 				resolve(ok && isCurrent());
 			};
 			const onSeeked = () => done(true);
-			const timer = window.setTimeout(() => done(true), 250);
+			// Generous: the clip on screen stays paused on its frame until the other clip has
+			// really reached the matching frame, so switching direction does not jump.
+			const timer = window.setTimeout(() => done(true), 800);
 			video.addEventListener('seeked', onSeeked);
 			video.currentTime = clamped;
 		});
