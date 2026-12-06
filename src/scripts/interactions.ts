@@ -316,9 +316,15 @@ function initHoverVideos(): void {
 		(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData,
 	);
 
+	// Metadata is enough to seek and call play(); play() then buffers the clip. iOS Safari
+	// does not preload media data for a video that has not played yet, so waiting for
+	// HAVE_CURRENT_DATA here would time out for the reverse clip and leave the card open.
+	const hasMetadata = (video: HTMLVideoElement) =>
+		video.readyState >= 1 && Number.isFinite(video.duration) && video.duration > 0;
+
 	const waitReady = (video: HTMLVideoElement, isCurrent: () => boolean): Promise<boolean> => {
 		if (!isCurrent()) return Promise.resolve(false);
-		if (video.readyState >= 2 && Number.isFinite(video.duration) && video.duration > 0) {
+		if (hasMetadata(video)) {
 			return Promise.resolve(true);
 		}
 		return new Promise((resolve) => {
@@ -326,6 +332,7 @@ function initHoverVideos(): void {
 			const done = (ok: boolean) => {
 				if (settled) return;
 				settled = true;
+				video.removeEventListener('loadedmetadata', onReady);
 				video.removeEventListener('canplay', onReady);
 				video.removeEventListener('loadeddata', onReady);
 				video.removeEventListener('error', onError);
@@ -333,12 +340,11 @@ function initHoverVideos(): void {
 				resolve(ok && isCurrent());
 			};
 			const onReady = () => {
-				if (video.readyState >= 2 && Number.isFinite(video.duration) && video.duration > 0) {
-					done(true);
-				}
+				if (hasMetadata(video)) done(true);
 			};
 			const onError = () => done(false);
 			const timer = window.setTimeout(() => done(false), 6000);
+			video.addEventListener('loadedmetadata', onReady);
 			video.addEventListener('canplay', onReady);
 			video.addEventListener('loadeddata', onReady);
 			video.addEventListener('error', onError);
@@ -388,7 +394,7 @@ function initHoverVideos(): void {
 					window.clearTimeout(timer);
 					resolve(ok && isCurrent());
 				};
-				const timer = window.setTimeout(() => finish(true), 80);
+				const timer = window.setTimeout(() => finish(true), 300);
 				rVFC.call(video, () => finish(true));
 			});
 		}
@@ -482,6 +488,14 @@ function initHoverVideos(): void {
 			rev.classList.toggle('opacity-0', layer !== 'rev');
 		};
 
+		const resetToPoster = () => {
+			fwd.pause();
+			rev.pause();
+			showLayer('poster');
+			hasPlayedOnce = false;
+			if (fwd.readyState >= 1) fwd.currentTime = 0;
+		};
+
 		const ensureLoaded = () => {
 			if (loaded) return;
 			loaded = true;
@@ -541,16 +555,22 @@ function initHoverVideos(): void {
 				return;
 			}
 
-			if (!(await waitReady(rev, isCurrent))) return;
+			// If the reverse clip cannot play, close the card instead of leaving it open.
+			const fallBackToPoster = () => {
+				if (!isCurrent()) return;
+				resetToPoster();
+			};
+
+			if (!(await waitReady(rev, isCurrent))) return fallBackToPoster();
 
 			if (activeLayer === 'fwd' && Number.isFinite(fwd.duration) && fwd.duration > 0) {
 				const target = fwd.ended
 					? 0
 					: Math.max(0, Math.min(rev.duration, rev.duration - fwd.currentTime));
-				if (!(await seekVideo(rev, target, isCurrent))) return;
+				if (!(await seekVideo(rev, target, isCurrent))) return fallBackToPoster();
 			}
 
-			if (!(await safePlay(rev)) || !isCurrent()) return;
+			if (!(await safePlay(rev)) || !isCurrent()) return fallBackToPoster();
 			if (!(await waitNextFrame(rev, isCurrent))) return;
 
 			showLayer('rev');
@@ -558,9 +578,7 @@ function initHoverVideos(): void {
 
 		rev.addEventListener('ended', () => {
 			if (activeLayer !== 'rev' || isActive) return;
-			showLayer('poster');
-			hasPlayedOnce = false;
-			fwd.currentTime = 0;
+			resetToPoster();
 		});
 
 		trigger.addEventListener('pointerenter', (event) => {
@@ -596,12 +614,13 @@ function initHoverVideos(): void {
 			__pauseHoverVideo?: () => void;
 		};
 		videoHost.__warmHoverVideo = ensureLoaded;
+		// Scrolled well out of view: stop and snap closed (unseen), so a fast scroll that
+		// cut the reverse clip short never leaves the card open for the next visit.
 		videoHost.__pauseHoverVideo = () => {
 			if (!isActive && activeLayer === 'poster') return;
 			gen++;
 			isActive = false;
-			fwd.pause();
-			rev.pause();
+			resetToPoster();
 		};
 		viewportObserver?.observe(container);
 		if (autoplayOnCenter) centerTargets.push(trigger);
