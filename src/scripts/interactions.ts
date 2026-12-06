@@ -142,7 +142,9 @@ function initCopyEmail(): void {
 			try {
 				await navigator.clipboard.writeText(email);
 			} catch {
-				// Ignore clipboard errors in restricted contexts.
+				// Clipboard blocked: open the mail client instead of showing a false success.
+				window.location.href = `mailto:${email}`;
+				return;
 			}
 			copyIcon?.classList.add('hidden');
 			checkIcon?.classList.remove('hidden');

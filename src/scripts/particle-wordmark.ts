@@ -707,6 +707,11 @@ function initParticleWordmark(root: HTMLElement): () => void {
 		}
 	};
 
+	const onPointerCancel = () => {
+		pointerDown = false;
+		pointerInside = false;
+	};
+
 	const onResize = () => {
 		const nextWidth = Math.max(280, root.clientWidth);
 		const nextHeight = Math.max(110, root.clientHeight);
@@ -764,6 +769,7 @@ function initParticleWordmark(root: HTMLElement): () => void {
 	canvas.addEventListener('pointerdown', onPointerDown, { passive: true });
 	window.addEventListener('pointerup', onPointerUp, { passive: true });
 	canvas.addEventListener('pointerleave', onPointerLeave, { passive: true });
+	canvas.addEventListener('pointercancel', onPointerCancel, { passive: true });
 	canvas.addEventListener('webglcontextlost', onContextLost);
 	canvas.addEventListener('webglcontextrestored', onContextRestored);
 	document.addEventListener('visibilitychange', onVisibility);
@@ -782,6 +788,7 @@ function initParticleWordmark(root: HTMLElement): () => void {
 		canvas.removeEventListener('pointerdown', onPointerDown);
 		window.removeEventListener('pointerup', onPointerUp);
 		canvas.removeEventListener('pointerleave', onPointerLeave);
+		canvas.removeEventListener('pointercancel', onPointerCancel);
 		canvas.removeEventListener('webglcontextlost', onContextLost);
 		canvas.removeEventListener('webglcontextrestored', onContextRestored);
 		document.removeEventListener('visibilitychange', onVisibility);

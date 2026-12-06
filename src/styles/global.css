@@ -369,12 +369,17 @@
 	.dock-item-btn,
 	.dock-folder-flap,
 	.swap-btn .swap-a,
-	.swap-btn .swap-b,
 	.js-ready .reveal-section,
 	#site-header-nav {
 		transition: none !important;
 		transform: none !important;
 		translate: none !important;
 		opacity: 1 !important;
+	}
+	.swap-btn .swap-a {
+		filter: none !important;
+	}
+	.swap-btn .swap-b {
+		display: none;
 	}
 }

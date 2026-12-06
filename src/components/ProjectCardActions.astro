@@ -3,12 +3,14 @@ import type { PortfolioProject } from '../data/portfolio';
 
 interface Props {
 	project: PortfolioProject;
+	/** On the project's own page: left-aligned, without the "Open" link back to itself. */
+	standalone?: boolean;
 }
 
-const { project } = Astro.props;
+const { project, standalone = false } = Astro.props;
 ---
 
-<div class="flex flex-wrap items-center justify-end gap-2">
+<div class:list={['flex flex-wrap items-center gap-2', standalone ? 'justify-start' : 'justify-end']}>
 	<a
 		href={project.githubHref}
 		target="_blank"
@@ -52,10 +54,12 @@ const { project } = Astro.props;
 		</a>
 	)}
 
-	<a
-		href={project.href}
-		class="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#2563EB] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1D4ED8]"
-	>
-		<span>Open</span>
-	</a>
+	{!standalone && (
+		<a
+			href={project.href}
+			class="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#2563EB] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1D4ED8]"
+		>
+			<span>Open</span>
+		</a>
+	)}
 </div>
