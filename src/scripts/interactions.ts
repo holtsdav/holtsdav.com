@@ -317,82 +317,22 @@ function initHoverVideos(): void {
 	);
 
 	type LayerName = 'poster' | 'fwd' | 'rev';
+	type Phase =
+		| 'closed'
+		| 'starting-open'
+		| 'opening'
+		| 'open'
+		| 'starting-close'
+		| 'closing'
+		| 'finishing-close';
+	type VideoFrameMetadata = { mediaTime?: number };
 	type VideoWithVFC = HTMLVideoElement & {
-		requestVideoFrameCallback?: (cb: () => void) => number;
+		requestVideoFrameCallback?: (cb: (now: number, metadata?: VideoFrameMetadata) => void) => number;
 		cancelVideoFrameCallback?: (handle: number) => void;
 	};
 
 	const hasMetadata = (video: HTMLVideoElement): boolean =>
 		video.readyState >= 1 && Number.isFinite(video.duration) && video.duration > 0;
-
-	const clampSeekTarget = (video: HTMLVideoElement, targetTime: number): number => {
-		const dur = video.duration;
-		if (!Number.isFinite(dur) || dur <= 0) return 0;
-		// Keep a small margin from the end so seeking does not jump straight into `ended`.
-		const maxTime = Math.max(0, dur - 0.02);
-		return Math.max(0, Math.min(maxTime, targetTime));
-	};
-
-	const waitForMetadata = (video: HTMLVideoElement, isCurrent: () => boolean): Promise<boolean> => {
-		if (!isCurrent()) return Promise.resolve(false);
-		if (hasMetadata(video)) return Promise.resolve(true);
-		return new Promise((resolve) => {
-			let settled = false;
-			const done = (ok: boolean) => {
-				if (settled) return;
-				settled = true;
-				video.removeEventListener('loadedmetadata', onReady);
-				video.removeEventListener('loadeddata', onReady);
-				video.removeEventListener('canplay', onReady);
-				video.removeEventListener('durationchange', onReady);
-				video.removeEventListener('error', onError);
-				window.clearTimeout(timer);
-				resolve(ok && isCurrent());
-			};
-			const onReady = () => {
-				if (hasMetadata(video)) done(true);
-			};
-			const onError = () => done(false);
-			const timer = window.setTimeout(() => done(false), 5000);
-			video.addEventListener('loadedmetadata', onReady);
-			video.addEventListener('loadeddata', onReady);
-			video.addEventListener('canplay', onReady);
-			video.addEventListener('durationchange', onReady);
-			video.addEventListener('error', onError);
-		});
-	};
-
-	const seekVideo = (
-		video: HTMLVideoElement,
-		targetTime: number,
-		isCurrent: () => boolean,
-	): Promise<boolean> => {
-		if (!isCurrent()) return Promise.resolve(false);
-		const clamped = clampSeekTarget(video, targetTime);
-		if (!video.seeking && Math.abs(video.currentTime - clamped) <= 0.02) {
-			return Promise.resolve(true);
-		}
-		return new Promise((resolve) => {
-			let settled = false;
-			const done = (ok: boolean) => {
-				if (settled) return;
-				settled = true;
-				video.removeEventListener('seeked', onSeeked);
-				video.removeEventListener('error', onError);
-				window.clearTimeout(timer);
-				resolve(ok && isCurrent());
-			};
-			const onSeeked = () => done(true);
-			const onError = () => done(false);
-			// Never resolve true on timeout: revealing before `seeked` causes a wrong-frame jump.
-			const timer = window.setTimeout(() => done(false), 1500);
-			video.addEventListener('seeked', onSeeked);
-			video.addEventListener('error', onError);
-			if (Math.abs(video.currentTime - clamped) > 0.02) {
-				video.currentTime = clamped;
-			}
-		});
-	};
 
 	const safePlay = async (video: HTMLVideoElement): Promise<boolean> => {
 		try {
@@ -403,58 +343,32 @@ function initHoverVideos(): void {
 		}
 	};
 
-	// On iOS Safari, preload="auto" and .load() do not buffer frames (and may not even load
-	// metadata) until play() is invoked. Triggering play() alongside seeking lets iOS fetch
-	// and decode the target byte range instead of stalling on a paused readyState <= 1 element.
-	const seekAndPlay = async (
-		video: HTMLVideoElement,
-		getTarget: (duration: number) => number,
-		isCurrent: () => boolean,
-	): Promise<boolean> => {
-		if (hasMetadata(video)) {
-			const target = clampSeekTarget(video, getTarget(video.duration));
-			const needsSeek = video.seeking || Math.abs(video.currentTime - target) > 0.02;
-			const seekPromise = needsSeek
-				? seekVideo(video, target, isCurrent)
-				: Promise.resolve(true);
-			if (!(await safePlay(video)) || !isCurrent()) return false;
-			if (!(await seekPromise) || !isCurrent()) return false;
-			if (video.paused && !video.ended) {
-				if (!(await safePlay(video)) || !isCurrent()) return false;
-			}
-			return true;
-		}
-
-		if (!(await safePlay(video)) || !isCurrent()) return false;
-		if (!(await waitForMetadata(video, isCurrent))) return false;
-
-		const target = clampSeekTarget(video, getTarget(video.duration));
-		if (target > 0.02 || Math.abs(video.currentTime - target) > 0.05) {
-			if (!(await seekVideo(video, target, isCurrent))) return false;
-			if (video.paused && !video.ended) {
-				if (!(await safePlay(video)) || !isCurrent()) return false;
-			}
-		}
-		return true;
-	};
-
-	const waitForDecodedFrame = (
+	// Wait until the video has genuinely decoded and presented frame(s) near the start of the clip.
+	// Checking mediaTime prevents revealing a stale end-of-clip frame after rewinding to 0.
+	const waitForStartFrame = (
 		video: VideoWithVFC,
 		isCurrent: () => boolean,
 		minFrames = 1,
 	): Promise<boolean> => {
 		if (!isCurrent()) return Promise.resolve(false);
-		const initialTime = video.currentTime;
 		const rVFC = video.requestVideoFrameCallback;
 		const cancelRVFC = video.cancelVideoFrameCallback;
+
+		const hasValidStartFrame = (time: number): boolean => {
+			const maxStart = hasMetadata(video) ? Math.min(0.25, video.duration * 0.35) : 0.25;
+			return (
+				video.readyState >= 2 &&
+				video.videoWidth > 0 &&
+				!video.seeking &&
+				Number.isFinite(time) &&
+				time <= maxStart
+			);
+		};
 
 		return new Promise((resolve) => {
 			let settled = false;
 			let remaining = minFrames;
 			let vfcHandle: number | null = null;
-
-			const hasRealFrame = () =>
-				video.readyState >= 2 && video.videoWidth > 0 && !video.seeking;
 
 			const done = (ok: boolean) => {
 				if (settled) return;
@@ -465,41 +379,48 @@ function initHoverVideos(): void {
 				video.removeEventListener('timeupdate', onTimeUpdate);
 				video.removeEventListener('loadeddata', onFallback);
 				video.removeEventListener('canplay', onFallback);
-				video.removeEventListener('ended', onEnded);
-				video.removeEventListener('error', onError);
+				video.removeEventListener('playing', onFallback);
+				video.removeEventListener('seeked', onFallback);
+				video.removeEventListener('ended', onAbort);
+				video.removeEventListener('error', onAbort);
 				window.clearTimeout(timer);
 				resolve(ok && isCurrent());
 			};
 
-			const onError = () => done(false);
-			const onEnded = () => done(video.readyState >= 2 && video.videoWidth > 0);
-			// Secondary safeguard if rVFC is throttled: real playback advance confirms decoding.
+			const onAbort = () => done(false);
+			// Secondary safeguard if rVFC is throttled: real playback advance near t=0 confirms decoding.
 			const onTimeUpdate = () => {
-				if (hasRealFrame() && Math.abs(video.currentTime - initialTime) > 0.015) {
-					requestAnimationFrame(() => done(true));
+				if (video.currentTime > 0.015 && hasValidStartFrame(video.currentTime)) {
+					requestAnimationFrame(() => done(hasValidStartFrame(video.currentTime)));
 				}
 			};
 			const onFallback = () => {
-				if (hasRealFrame()) {
-					requestAnimationFrame(() => requestAnimationFrame(() => done(true)));
+				if (hasValidStartFrame(video.currentTime)) {
+					requestAnimationFrame(() =>
+						requestAnimationFrame(() => done(hasValidStartFrame(video.currentTime))),
+					);
 				}
 			};
 
-			// Never return true on timeout if no frame is genuinely decoded.
-			const timer = window.setTimeout(() => done(hasRealFrame()), 2500);
+			// Never return true on timeout if no valid start frame is decoded.
+			const timer = window.setTimeout(() => done(hasValidStartFrame(video.currentTime)), 2500);
 
-			video.addEventListener('error', onError);
-			video.addEventListener('ended', onEnded);
+			video.addEventListener('error', onAbort);
+			video.addEventListener('ended', onAbort);
 			video.addEventListener('timeupdate', onTimeUpdate);
 
 			if (typeof rVFC === 'function') {
-				const onFrame = () => {
+				const onFrame = (_now: number, metadata?: VideoFrameMetadata) => {
 					vfcHandle = null;
 					if (settled || !isCurrent()) {
 						done(false);
 						return;
 					}
-					if (hasRealFrame()) {
+					const frameTime =
+						typeof metadata?.mediaTime === 'number' && Number.isFinite(metadata.mediaTime)
+							? metadata.mediaTime
+							: video.currentTime;
+					if (hasValidStartFrame(frameTime)) {
 						remaining--;
 						if (remaining <= 0) {
 							done(true);
@@ -512,13 +433,33 @@ function initHoverVideos(): void {
 			} else {
 				video.addEventListener('loadeddata', onFallback);
 				video.addEventListener('canplay', onFallback);
+				video.addEventListener('playing', onFallback);
+				video.addEventListener('seeked', onFallback);
 				onFallback();
 			}
 		});
 	};
 
+	// Always start clips from keyframe 0 (never mid-clip seeks, which stall/jump on iOS HEVC-alpha).
+	const playFromStart = async (
+		video: VideoWithVFC,
+		isCurrent: () => boolean,
+		minFrames: number,
+	): Promise<boolean> => {
+		if (!isCurrent()) return false;
+		if (hasMetadata(video) && (video.ended || video.currentTime > 0.04)) {
+			video.currentTime = 0;
+		}
+		if (!(await safePlay(video)) || !isCurrent()) return false;
+		if (hasMetadata(video) && (video.ended || video.currentTime > 0.25)) {
+			video.currentTime = 0;
+			if (video.paused && (!(await safePlay(video)) || !isCurrent())) return false;
+		}
+		return waitForStartFrame(video, isCurrent, minFrames);
+	};
+
 	type TouchController = {
-		evaluate: (vh: number, isFastScroll: boolean) => void;
+		evaluate: (vh: number, isFastScroll: boolean, isIdle: boolean) => void;
 		onViewportChange: (near: boolean) => void;
 	};
 
@@ -531,21 +472,30 @@ function initHoverVideos(): void {
 	let lastScrollAt = performance.now();
 	let scrollSpeed = 0;
 
-	// Velocity threshold (~1800 px/s) above which we hold off starting a new open mid-fling,
-	// avoiding decoder churn when flinging straight past the card.
-	const FAST_SCROLL_PX_PER_MS = 1.8;
+	// Velocity threshold (~1500 px/s) above which we hold off changing open/close targets
+	// mid-fling, avoiding premature transitions and whiplash when flinging past or reversing.
+	const FAST_SCROLL_PX_PER_MS = 1.5;
 	// Hysteresis bands measured on the video container's center against live viewport height:
-	// entering [26%, 74%] opens; leaving [16%, 84%] closes immediately.
+	// entering [26%, 74%] opens; leaving [16%, 84%] closes.
 	const OPEN_MIN_RATIO = 0.26;
 	const OPEN_MAX_RATIO = 0.74;
 	const CLOSE_MIN_RATIO = 0.16;
 	const CLOSE_MAX_RATIO = 0.84;
 
-	const runTouchEvaluation = (isFastScroll: boolean) => {
+	const runTouchEvaluation = (isFastScroll: boolean, isIdle: boolean) => {
 		if (nearControllers.size === 0 || document.hidden) return;
 		const vh = window.innerHeight;
 		if (vh <= 0) return;
-		nearControllers.forEach((ctrl) => ctrl.evaluate(vh, isFastScroll));
+		nearControllers.forEach((ctrl) => ctrl.evaluate(vh, isFastScroll, isIdle));
+	};
+
+	const scheduleScrollIdle = () => {
+		window.clearTimeout(scrollIdleTimer);
+		scrollIdleTimer = window.setTimeout(() => {
+			scrollIdleTimer = 0;
+			scrollSpeed = 0;
+			runTouchEvaluation(false, true);
+		}, 110);
 	};
 
 	const onScrollTick = () => {
@@ -558,29 +508,37 @@ function initHoverVideos(): void {
 		lastScrollAt = now;
 
 		if (dt > 120) {
+			// First tick after an idle pause: seed position/timestamp before measuring velocity
+			// so Frame 1 of a fast fling from rest is not treated as a slow scroll.
 			scrollSpeed = 0;
-		} else if (dt > 4) {
+			return;
+		}
+		if (dt > 4) {
 			const instantSpeed = dy / dt;
-			scrollSpeed = scrollSpeed * 0.4 + instantSpeed * 0.6;
+			// Capture first-frame fling speed immediately; rise quickly, decay gently so a
+			// single-frame direction-reversal apex (dy ≈ 0) does not falsely drop below threshold.
+			if (scrollSpeed === 0) {
+				scrollSpeed = instantSpeed;
+			} else if (instantSpeed > scrollSpeed) {
+				scrollSpeed = scrollSpeed * 0.4 + instantSpeed * 0.6;
+			} else {
+				scrollSpeed = scrollSpeed * 0.75 + instantSpeed * 0.25;
+			}
 		}
 
-		runTouchEvaluation(scrollSpeed > FAST_SCROLL_PX_PER_MS);
+		runTouchEvaluation(scrollSpeed > FAST_SCROLL_PX_PER_MS, false);
 	};
 
 	const onScroll = () => {
 		if (!scrollRaf) {
 			scrollRaf = requestAnimationFrame(onScrollTick);
 		}
-		window.clearTimeout(scrollIdleTimer);
-		scrollIdleTimer = window.setTimeout(() => {
-			scrollSpeed = 0;
-			runTouchEvaluation(false);
-		}, 90);
+		scheduleScrollIdle();
 	};
 
 	const onLayoutSync = () => {
 		scrollSpeed = 0;
-		runTouchEvaluation(false);
+		runTouchEvaluation(false, true);
 	};
 
 	const syncScrollListeners = () => {
@@ -609,6 +567,8 @@ function initHoverVideos(): void {
 		}
 	};
 
+	// Generous 240px margin keeps off-screen resets invisible even with iOS Safari's dynamic
+	// toolbar and quick fling-and-reverse overshoots.
 	const viewportObserver =
 		'IntersectionObserver' in window
 			? new IntersectionObserver(
@@ -620,7 +580,7 @@ function initHoverVideos(): void {
 							host.__onNearViewport?.(entry.isIntersecting);
 						});
 					},
-					{ rootMargin: '200px 0px', threshold: 0 },
+					{ rootMargin: '240px 0px', threshold: 0 },
 				)
 			: null;
 
@@ -633,11 +593,14 @@ function initHoverVideos(): void {
 		const trigger = (container.closest('article') as HTMLElement | null) ?? container;
 		let loaded = false;
 		let activeLayer: LayerName = 'poster';
-		let hasPlayedOnce = false;
+		let phase: Phase = 'closed';
 		let fwdWarmed = false;
 		let revWarmed = false;
-		let isActive = false;
-		let isDesiredOpen = false;
+		let revPriming = false;
+		let isHovered = false;
+		let isFocused = false;
+		let isScrollOpen = false;
+		let desiredOpen = false;
 		let gen = 0;
 
 		const getLayerEl = (layer: LayerName): HTMLElement =>
@@ -686,7 +649,7 @@ function initHoverVideos(): void {
 					window.clearTimeout(timer);
 					resolve(isCurrent());
 				};
-				const timer = window.setTimeout(done, 60);
+				const timer = window.setTimeout(done, 80);
 				if (typeof rVFC === 'function' && !video.ended && !video.paused) {
 					vfcHandle = rVFC.call(video, () => {
 						vfcHandle = null;
@@ -719,7 +682,6 @@ function initHoverVideos(): void {
 			prevEl.style.opacity = '1';
 			nextEl.style.zIndex = '30';
 			nextEl.style.opacity = '1';
-			activeLayer = nextLayer;
 
 			(['poster', 'fwd', 'rev'] as const).forEach((layer) => {
 				if (layer !== prevLayer && layer !== nextLayer) {
@@ -731,20 +693,11 @@ function initHoverVideos(): void {
 
 			if (!(await waitPaintCommit(nextLayer, isCurrent))) return false;
 
+			activeLayer = nextLayer;
 			nextEl.style.zIndex = '20';
 			prevEl.style.zIndex = '10';
 			prevEl.style.opacity = '0';
 			return true;
-		};
-
-		const resetToPoster = () => {
-			fwd.pause();
-			rev.pause();
-			activeLayer = 'poster';
-			settleLayers();
-			hasPlayedOnce = false;
-			if (hasMetadata(fwd)) fwd.currentTime = 0;
-			if (hasMetadata(rev)) rev.currentTime = 0;
 		};
 
 		const ensureLoaded = () => {
@@ -764,234 +717,250 @@ function initHoverVideos(): void {
 			}
 		};
 
-		// Once forward finishes and is idle on its open frame, quietly prime the reverse clip
-		// behind it at opacity: 0.001 so scrolling away reverses immediately on iOS Safari.
-		const primeReverse = async () => {
-			if (revWarmed || !isActive || activeLayer !== 'fwd' || saveData) return;
-			const myGen = gen;
-			const stillIdleOpen = () => myGen === gen && isActive && activeLayer === 'fwd';
-
-			ensureLoaded();
-			rev.style.zIndex = '10';
-			rev.style.opacity = '0.001';
-			if (hasMetadata(rev) && rev.currentTime > 0.02) {
-				rev.currentTime = 0;
-			}
-			if (!(await safePlay(rev)) || !stillIdleOpen()) return;
-			if (!(await waitForDecodedFrame(rev, stillIdleOpen, 2))) {
-				if (stillIdleOpen()) {
-					rev.pause();
-					rev.style.opacity = '0';
-				}
-				return;
-			}
+		// Silently reset only when the card is well off-screen (outside the 240px observer margin).
+		const resetOffscreen = () => {
+			gen++;
+			isHovered = false;
+			isFocused = false;
+			isScrollOpen = false;
+			desiredOpen = false;
+			phase = 'closed';
+			fwd.pause();
 			rev.pause();
+			activeLayer = 'poster';
+			settleLayers();
+			if (hasMetadata(fwd)) fwd.currentTime = 0;
 			if (hasMetadata(rev)) rev.currentTime = 0;
-			rev.style.opacity = '0';
-			revWarmed = true;
 		};
 
-		const startForward = async () => {
-			if (isActive) return;
-			isActive = true;
+		// Once forward finishes and rests on its open frame, quietly prime the reverse clip
+		// behind it at opacity: 0.001 so scrolling/hovering away closes immediately on iOS Safari.
+		const primeReverse = async () => {
+			if (revWarmed || revPriming || phase !== 'open' || activeLayer !== 'fwd' || saveData) return;
+			revPriming = true;
+			const myGen = gen;
+			const stillIdleOpen = () => myGen === gen && phase === 'open' && activeLayer === 'fwd';
+
+			try {
+				ensureLoaded();
+				rev.style.zIndex = '10';
+				rev.style.opacity = '0.001';
+
+				const ok = await playFromStart(rev, stillIdleOpen, 2);
+				if (!stillIdleOpen()) return;
+				rev.pause();
+				if (hasMetadata(rev)) rev.currentTime = 0;
+				rev.style.opacity = '0';
+				if (ok) revWarmed = true;
+			} finally {
+				revPriming = false;
+			}
+		};
+
+		const startOpen = async () => {
+			phase = 'starting-open';
 			const myGen = ++gen;
 			const isCurrent = () => myGen === gen;
 
 			ensureLoaded();
 			settleLayers();
 			rev.pause();
-
-			// If we interrupted a reverse before `rev` revealed, simply resume `fwd` in place.
-			if (activeLayer === 'fwd') {
-				if (fwd.ended) {
-					if (!revWarmed && !saveData) void primeReverse();
-					return;
-				}
-				if (!(await safePlay(fwd)) || !isCurrent()) {
-					if (isCurrent()) isActive = false;
-				}
-				return;
-			}
-
-			const fromRev = activeLayer === 'rev' && hasMetadata(rev);
-			const revTime = rev.currentTime;
-			const getTarget = (fwdDur: number) =>
-				fromRev ? Math.max(0, Math.min(fwdDur - 0.02, fwdDur - revTime)) : 0;
 
 			// Keep opacity > 0 behind the active layer so iOS WebKit attaches AVPlayerLayer,
 			// syncs HEVC color + alpha decoding, and fires requestVideoFrameCallback.
 			fwd.style.zIndex = '10';
 			fwd.style.opacity = '0.001';
 
-			const abortForward = () => {
-				if (!isCurrent()) return;
+			const ok = await playFromStart(fwd, isCurrent, fwdWarmed ? 1 : 2);
+			if (!isCurrent()) return;
+			if (!ok || !desiredOpen) {
 				fwd.pause();
 				fwd.style.opacity = '0';
-				isActive = false;
-			};
+				phase = 'closed';
+				return;
+			}
 
-			if (!(await seekAndPlay(fwd, getTarget, isCurrent))) {
-				abortForward();
-				return;
-			}
-			if (!(await waitForDecodedFrame(fwd, isCurrent, fwdWarmed ? 1 : 2))) {
-				abortForward();
-				return;
-			}
 			fwdWarmed = true;
+			phase = 'opening';
 
 			if (!(await revealLayer('fwd', isCurrent))) return;
-			hasPlayedOnce = true;
-			if (fwd.ended && isCurrent() && isActive && !revWarmed && !saveData) {
-				void primeReverse();
+			if (fwd.ended) {
+				onForwardEnded();
 			}
 		};
 
-		const startReverse = async () => {
-			const stillHovered = canHover && trigger.matches(':hover');
-			const stillFocused = canHover && trigger.contains(document.activeElement);
-			if (stillHovered || stillFocused || isDesiredOpen) return;
-			if (!isActive && activeLayer === 'poster') return;
-
-			isActive = false;
+		const startClose = async () => {
+			phase = 'starting-close';
 			const myGen = ++gen;
 			const isCurrent = () => myGen === gen;
 
+			ensureLoaded();
 			settleLayers();
 			fwd.pause();
 
-			if (!hasPlayedOnce || activeLayer === 'poster') {
-				resetToPoster();
-				return;
-			}
-
-			// If we interrupted a forward before `fwd` revealed, resume `rev` in place.
-			if (activeLayer === 'rev') {
-				if (rev.ended) {
-					if (await revealLayer('poster', isCurrent)) {
-						resetToPoster();
-					}
-					return;
-				}
-				if (!(await safePlay(rev)) || !isCurrent()) {
-					if (isCurrent()) resetToPoster();
-				}
-				return;
-			}
-
-			// Barely off frame 0: still matches poster, so transition straight back without seeking rev.
-			if (fwd.currentTime <= 0.03 && !fwd.ended) {
-				if (await revealLayer('poster', isCurrent)) {
-					resetToPoster();
-				}
-				return;
-			}
-
-			const fallbackToPoster = () => {
-				if (!isCurrent()) return;
-				resetToPoster();
-			};
-
-			const fwdEnded = fwd.ended;
-			const fwdTime = fwd.currentTime;
-			const fwdHasMeta = hasMetadata(fwd);
-			const getTarget = (revDur: number) => {
-				if (fwdEnded || !fwdHasMeta) return 0;
-				return Math.max(0, Math.min(revDur - 0.02, revDur - fwdTime));
-			};
-
-			ensureLoaded();
 			rev.style.zIndex = '10';
 			rev.style.opacity = '0.001';
 
-			if (!(await seekAndPlay(rev, getTarget, isCurrent))) {
-				fallbackToPoster();
+			const ok = await playFromStart(rev, isCurrent, revWarmed ? 1 : 2);
+			if (!isCurrent()) return;
+			if (!ok || desiredOpen) {
+				rev.pause();
+				rev.style.opacity = '0';
+				phase = 'open';
 				return;
 			}
-			if (!(await waitForDecodedFrame(rev, isCurrent, revWarmed ? 1 : 2))) {
-				fallbackToPoster();
-				return;
-			}
+
 			revWarmed = true;
+			phase = 'closing';
 
 			if (!(await revealLayer('rev', isCurrent))) return;
-			if (rev.ended && isCurrent() && !isActive) {
-				if (await revealLayer('poster', isCurrent)) {
-					hasPlayedOnce = false;
-					if (hasMetadata(fwd)) fwd.currentTime = 0;
-					if (hasMetadata(rev)) rev.currentTime = 0;
+			if (rev.ended) {
+				onReverseEnded();
+			}
+		};
+
+		const finishClose = async () => {
+			phase = 'finishing-close';
+			const myGen = ++gen;
+			const isCurrent = () => myGen === gen;
+
+			if (!(await revealLayer('poster', isCurrent))) return;
+			fwd.pause();
+			rev.pause();
+			if (hasMetadata(fwd)) fwd.currentTime = 0;
+			if (hasMetadata(rev)) rev.currentTime = 0;
+			phase = 'closed';
+			reconcile();
+		};
+
+		const onForwardEnded = () => {
+			if (phase !== 'opening' || activeLayer !== 'fwd') return;
+			phase = 'open';
+			reconcile();
+		};
+
+		const onReverseEnded = () => {
+			if (phase !== 'closing' || activeLayer !== 'rev') return;
+			void finishClose();
+		};
+
+		// Clips always play continuously to their rest frames (closed or open) before switching
+		// direction, so every layer handoff happens between identical rest frames with zero seeking.
+		const reconcile = () => {
+			if (phase === 'closed') {
+				if (desiredOpen) void startOpen();
+				return;
+			}
+
+			if (phase === 'starting-open') {
+				if (!desiredOpen) {
+					gen++;
+					fwd.pause();
+					fwd.style.opacity = '0';
+					phase = 'closed';
+				}
+				return;
+			}
+
+			if (phase === 'opening') {
+				if (activeLayer === 'fwd') {
+					if (fwd.ended) {
+						onForwardEnded();
+					} else if (fwd.paused) {
+						void safePlay(fwd);
+					}
+				}
+				return;
+			}
+
+			if (phase === 'open') {
+				if (!desiredOpen) {
+					void startClose();
+				} else if (!revWarmed && !saveData) {
+					void primeReverse();
+				}
+				return;
+			}
+
+			if (phase === 'starting-close') {
+				if (desiredOpen) {
+					gen++;
+					rev.pause();
+					rev.style.opacity = '0';
+					phase = 'open';
+				}
+				return;
+			}
+
+			if (phase === 'closing') {
+				if (activeLayer === 'rev') {
+					if (rev.ended) {
+						onReverseEnded();
+					} else if (rev.paused) {
+						void safePlay(rev);
+					}
 				}
 			}
 		};
 
-		fwd.addEventListener('ended', () => {
-			if (activeLayer !== 'fwd' || !isActive || revWarmed || saveData) return;
-			void primeReverse();
-		});
+		const updateDesired = () => {
+			desiredOpen = isHovered || isFocused || isScrollOpen;
+			reconcile();
+		};
 
-		rev.addEventListener('ended', () => {
-			if (activeLayer !== 'rev' || isActive) return;
-			const myGen = ++gen;
-			const isCurrent = () => myGen === gen;
-			void (async () => {
-				if (!(await revealLayer('poster', isCurrent))) return;
-				hasPlayedOnce = false;
-				if (hasMetadata(fwd)) fwd.currentTime = 0;
-				if (hasMetadata(rev)) rev.currentTime = 0;
-			})();
-		});
+		fwd.addEventListener('ended', onForwardEnded);
+		rev.addEventListener('ended', onReverseEnded);
 
 		trigger.addEventListener('pointerenter', (event) => {
 			if (event.pointerType === 'touch') return;
-			void startForward();
+			isHovered = true;
+			updateDesired();
 		});
 
 		trigger.addEventListener('pointerleave', (event) => {
 			if (event.pointerType === 'touch') return;
-			void startReverse();
+			isHovered = false;
+			updateDesired();
 		});
 
 		if (canHover) {
 			trigger.addEventListener('focusin', () => {
-				void startForward();
+				isFocused = true;
+				updateDesired();
 			});
 
 			trigger.addEventListener('focusout', (event) => {
 				const nextTarget = event.relatedTarget as Node | null;
 				if (nextTarget && trigger.contains(nextTarget)) return;
-				void startReverse();
+				isFocused = false;
+				updateDesired();
 			});
 		}
 
 		const controller: TouchController = {
-			evaluate: (vh, isFastScroll) => {
+			evaluate: (vh, isFastScroll, isIdle) => {
+				if (isFastScroll) return;
+
 				const rect = container.getBoundingClientRect();
 				if (rect.height <= 0) return;
-
-				const offScreen = rect.bottom <= -24 || rect.top >= vh + 24;
-				if (offScreen) {
-					isDesiredOpen = false;
-					if (isActive || activeLayer !== 'poster') {
-						gen++;
-						isActive = false;
-						resetToPoster();
-					}
-					return;
-				}
 
 				const centerY = rect.top + rect.height / 2;
 				const inOpenZone = centerY >= vh * OPEN_MIN_RATIO && centerY <= vh * OPEN_MAX_RATIO;
 				const inCloseZone =
 					centerY >= vh * CLOSE_MIN_RATIO && centerY <= vh * CLOSE_MAX_RATIO;
 
-				if (!isDesiredOpen) {
-					if (inOpenZone && !isFastScroll) {
-						isDesiredOpen = true;
-						void startForward();
-					}
+				let nextScrollOpen = isScrollOpen;
+				if (!isScrollOpen) {
+					if (inOpenZone) nextScrollOpen = true;
 				} else if (!inCloseZone) {
-					isDesiredOpen = false;
-					void startReverse();
+					nextScrollOpen = false;
+				}
+
+				if (nextScrollOpen !== isScrollOpen) {
+					isScrollOpen = nextScrollOpen;
+					updateDesired();
+				} else if (isIdle) {
+					reconcile();
 				}
 			},
 			onViewportChange: (near) => {
@@ -1000,19 +969,15 @@ function initHoverVideos(): void {
 					if (autoplayOnScroll) {
 						nearControllers.add(controller);
 						syncScrollListeners();
-						const vh = window.innerHeight;
-						if (vh > 0 && !document.hidden) {
-							controller.evaluate(vh, false);
-						}
+						// Defer initial evaluation until scroll settles (or normal scroll ticks
+						// measure real speed), so flinging back into view does not bypass gating.
+						scheduleScrollIdle();
 					}
 				} else {
 					nearControllers.delete(controller);
 					syncScrollListeners();
-					isDesiredOpen = false;
-					if (isActive || activeLayer !== 'poster') {
-						gen++;
-						isActive = false;
-						resetToPoster();
+					if (phase !== 'closed' || activeLayer !== 'poster' || desiredOpen) {
+						resetOffscreen();
 					}
 				}
 			},
