@@ -427,21 +427,36 @@ function initHoverVideos(): void {
 			: null;
 
 	// Touch screens have no hover: play the clip while its card sits in the middle band
-	// of the viewport, and reverse it once the card scrolls away.
-	const centerObserver =
-		!canHover && 'IntersectionObserver' in window
-			? new IntersectionObserver(
-					(entries) => {
-						entries.forEach((entry) => {
-							const host = entry.target as HTMLElement & {
-								__setCentered?: (centered: boolean) => void;
-							};
-							host.__setCentered?.(entry.isIntersecting);
-						});
-					},
-					{ rootMargin: '-35% 0px -35% 0px', threshold: 0 },
-				)
-			: null;
+	// of the viewport, and reverse it once the card scrolls away. The band is set in px
+	// because rootMargin percentages are not resolved against the viewport height everywhere.
+	const centerTargets: HTMLElement[] = [];
+	let centerObserver: IntersectionObserver | null = null;
+	const observeCenter = () => {
+		centerObserver?.disconnect();
+		const inset = Math.round(window.innerHeight * 0.35);
+		centerObserver = new IntersectionObserver(
+			(entries) => {
+				entries.forEach((entry) => {
+					const host = entry.target as HTMLElement & {
+						__setCentered?: (centered: boolean) => void;
+					};
+					host.__setCentered?.(entry.isIntersecting);
+				});
+			},
+			{ rootMargin: `-${inset}px 0px -${inset}px 0px`, threshold: 0 },
+		);
+		centerTargets.forEach((target) => centerObserver?.observe(target));
+	};
+	const autoplayOnCenter = !canHover && !saveData && 'IntersectionObserver' in window;
+	if (autoplayOnCenter) {
+		let lastHeight = window.innerHeight;
+		window.addEventListener('resize', () => {
+			// Ignore small changes from mobile browser toolbars collapsing while scrolling.
+			if (Math.abs(window.innerHeight - lastHeight) < 120) return;
+			lastHeight = window.innerHeight;
+			observeCenter();
+		});
+	}
 
 	containers.forEach((container) => {
 		const poster = container.querySelector<HTMLImageElement>('[data-hover-video-poster]');
@@ -589,8 +604,10 @@ function initHoverVideos(): void {
 			rev.pause();
 		};
 		viewportObserver?.observe(container);
-		centerObserver?.observe(trigger);
+		if (autoplayOnCenter) centerTargets.push(trigger);
 	});
+
+	if (autoplayOnCenter) observeCenter();
 }
 
 function initScrollReveals(): void {

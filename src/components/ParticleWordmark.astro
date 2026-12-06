@@ -12,7 +12,7 @@
 	<!-- The canvas bleeds past the layout box so particles pushed by the pointer fade out instead of being clipped. -->
 	<canvas
 		aria-hidden="true"
-		class="pointer-events-none absolute -inset-x-5 -inset-y-12 block opacity-0 transition-opacity duration-300 sm:-inset-x-8 sm:-inset-y-14"
+		class="wordmark-canvas pointer-events-none absolute block opacity-0 transition-opacity duration-300"
 	></canvas>
 </particle-wordmark>
 
@@ -35,6 +35,23 @@
 
 	particle-wordmark[data-particle-ready="true"] .wordmark-fallback {
 		opacity: 0;
+	}
+
+	/* A canvas is a replaced element: opposing insets do not stretch it, so size it explicitly. */
+	.wordmark-canvas {
+		--bleed-x: 1.25rem;
+		--bleed-y: 3rem;
+		left: calc(var(--bleed-x) * -1);
+		top: calc(var(--bleed-y) * -1);
+		width: calc(100% + var(--bleed-x) * 2);
+		height: calc(100% + var(--bleed-y) * 2);
+	}
+
+	@media (min-width: 640px) {
+		.wordmark-canvas {
+			--bleed-x: 2rem;
+			--bleed-y: 3.5rem;
+		}
 	}
 
 	particle-wordmark[data-particle-ready="true"] canvas {
