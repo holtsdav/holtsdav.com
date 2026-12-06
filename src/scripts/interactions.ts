@@ -316,15 +316,9 @@ function initHoverVideos(): void {
 		(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData,
 	);
 
-	// Metadata is enough to seek and call play(); play() then buffers the clip. iOS Safari
-	// does not preload media data for a video that has not played yet, so waiting for
-	// HAVE_CURRENT_DATA here would time out for the reverse clip and leave the card open.
-	const hasMetadata = (video: HTMLVideoElement) =>
-		video.readyState >= 1 && Number.isFinite(video.duration) && video.duration > 0;
-
 	const waitReady = (video: HTMLVideoElement, isCurrent: () => boolean): Promise<boolean> => {
 		if (!isCurrent()) return Promise.resolve(false);
-		if (hasMetadata(video)) {
+		if (video.readyState >= 2 && Number.isFinite(video.duration) && video.duration > 0) {
 			return Promise.resolve(true);
 		}
 		return new Promise((resolve) => {
@@ -332,7 +326,6 @@ function initHoverVideos(): void {
 			const done = (ok: boolean) => {
 				if (settled) return;
 				settled = true;
-				video.removeEventListener('loadedmetadata', onReady);
 				video.removeEventListener('canplay', onReady);
 				video.removeEventListener('loadeddata', onReady);
 				video.removeEventListener('error', onError);
@@ -340,11 +333,12 @@ function initHoverVideos(): void {
 				resolve(ok && isCurrent());
 			};
 			const onReady = () => {
-				if (hasMetadata(video)) done(true);
+				if (video.readyState >= 2 && Number.isFinite(video.duration) && video.duration > 0) {
+					done(true);
+				}
 			};
 			const onError = () => done(false);
 			const timer = window.setTimeout(() => done(false), 6000);
-			video.addEventListener('loadedmetadata', onReady);
 			video.addEventListener('canplay', onReady);
 			video.addEventListener('loadeddata', onReady);
 			video.addEventListener('error', onError);
@@ -372,9 +366,7 @@ function initHoverVideos(): void {
 				resolve(ok && isCurrent());
 			};
 			const onSeeked = () => done(true);
-			// Generous: the clip on screen stays paused on its frame until the other clip has
-			// really reached the matching frame, so switching direction does not jump.
-			const timer = window.setTimeout(() => done(true), 800);
+			const timer = window.setTimeout(() => done(true), 250);
 			video.addEventListener('seeked', onSeeked);
 			video.currentTime = clamped;
 		});
@@ -396,7 +388,7 @@ function initHoverVideos(): void {
 					window.clearTimeout(timer);
 					resolve(ok && isCurrent());
 				};
-				const timer = window.setTimeout(() => finish(true), 300);
+				const timer = window.setTimeout(() => finish(true), 80);
 				rVFC.call(video, () => finish(true));
 			});
 		}
@@ -434,38 +426,22 @@ function initHoverVideos(): void {
 				)
 			: null;
 
-	// Touch screens have no hover: play the clip while the video itself (not the whole,
-	// much taller card) sits in the middle band of the viewport, and reverse it once it
-	// scrolls away. The band is set in px
-	// because rootMargin percentages are not resolved against the viewport height everywhere.
-	const centerTargets: HTMLElement[] = [];
-	let centerObserver: IntersectionObserver | null = null;
-	const observeCenter = () => {
-		centerObserver?.disconnect();
-		const inset = Math.round(window.innerHeight * 0.3);
-		centerObserver = new IntersectionObserver(
-			(entries) => {
-				entries.forEach((entry) => {
-					const host = entry.target as HTMLElement & {
-						__setCentered?: (centered: boolean) => void;
-					};
-					host.__setCentered?.(entry.isIntersecting);
-				});
-			},
-			{ rootMargin: `-${inset}px 0px -${inset}px 0px`, threshold: 0 },
-		);
-		centerTargets.forEach((target) => centerObserver?.observe(target));
-	};
-	const autoplayOnCenter = !canHover && !saveData && 'IntersectionObserver' in window;
-	if (autoplayOnCenter) {
-		let lastHeight = window.innerHeight;
-		window.addEventListener('resize', () => {
-			// Ignore small changes from mobile browser toolbars collapsing while scrolling.
-			if (Math.abs(window.innerHeight - lastHeight) < 120) return;
-			lastHeight = window.innerHeight;
-			observeCenter();
-		});
-	}
+	// Touch screens have no hover: play the clip while its card sits in the middle band
+	// of the viewport, and reverse it once the card scrolls away.
+	const centerObserver =
+		!canHover && 'IntersectionObserver' in window
+			? new IntersectionObserver(
+					(entries) => {
+						entries.forEach((entry) => {
+							const host = entry.target as HTMLElement & {
+								__setCentered?: (centered: boolean) => void;
+							};
+							host.__setCentered?.(entry.isIntersecting);
+						});
+					},
+					{ rootMargin: '-35% 0px -35% 0px', threshold: 0 },
+				)
+			: null;
 
 	containers.forEach((container) => {
 		const poster = container.querySelector<HTMLImageElement>('[data-hover-video-poster]');
@@ -489,14 +465,6 @@ function initHoverVideos(): void {
 			fwd.classList.toggle('opacity-0', layer !== 'fwd');
 			rev.classList.toggle('opacity-100', layer === 'rev');
 			rev.classList.toggle('opacity-0', layer !== 'rev');
-		};
-
-		const resetToPoster = () => {
-			fwd.pause();
-			rev.pause();
-			showLayer('poster');
-			hasPlayedOnce = false;
-			if (fwd.readyState >= 1) fwd.currentTime = 0;
 		};
 
 		const ensureLoaded = () => {
@@ -558,22 +526,16 @@ function initHoverVideos(): void {
 				return;
 			}
 
-			// If the reverse clip cannot play, close the card instead of leaving it open.
-			const fallBackToPoster = () => {
-				if (!isCurrent()) return;
-				resetToPoster();
-			};
-
-			if (!(await waitReady(rev, isCurrent))) return fallBackToPoster();
+			if (!(await waitReady(rev, isCurrent))) return;
 
 			if (activeLayer === 'fwd' && Number.isFinite(fwd.duration) && fwd.duration > 0) {
 				const target = fwd.ended
 					? 0
 					: Math.max(0, Math.min(rev.duration, rev.duration - fwd.currentTime));
-				if (!(await seekVideo(rev, target, isCurrent))) return fallBackToPoster();
+				if (!(await seekVideo(rev, target, isCurrent))) return;
 			}
 
-			if (!(await safePlay(rev)) || !isCurrent()) return fallBackToPoster();
+			if (!(await safePlay(rev)) || !isCurrent()) return;
 			if (!(await waitNextFrame(rev, isCurrent))) return;
 
 			showLayer('rev');
@@ -581,7 +543,9 @@ function initHoverVideos(): void {
 
 		rev.addEventListener('ended', () => {
 			if (activeLayer !== 'rev' || isActive) return;
-			resetToPoster();
+			showLayer('poster');
+			hasPlayedOnce = false;
+			fwd.currentTime = 0;
 		});
 
 		trigger.addEventListener('pointerenter', (event) => {
@@ -604,22 +568,12 @@ function initHoverVideos(): void {
 			void startReverse();
 		});
 
-		const host = container as HTMLElement & {
+		const host = trigger as HTMLElement & {
 			__setCentered?: (centered: boolean) => void;
 		};
-		// Only react once the video has settled in (or out of) the middle band, so a fast
-		// fling past the card does not start, seek and reverse the clips mid-scroll.
-		let settleTimer = 0;
 		host.__setCentered = (centered) => {
 			isCentered = centered;
-			window.clearTimeout(settleTimer);
-			settleTimer = window.setTimeout(
-				() => {
-					if (isCentered !== centered) return;
-					void (centered ? startForward() : startReverse());
-				},
-				centered ? 220 : 120,
-			);
+			void (centered ? startForward() : startReverse());
 		};
 
 		const videoHost = container as HTMLElement & {
@@ -627,19 +581,16 @@ function initHoverVideos(): void {
 			__pauseHoverVideo?: () => void;
 		};
 		videoHost.__warmHoverVideo = ensureLoaded;
-		// Scrolled well out of view: stop and snap closed (unseen), so a fast scroll that
-		// cut the reverse clip short never leaves the card open for the next visit.
 		videoHost.__pauseHoverVideo = () => {
 			if (!isActive && activeLayer === 'poster') return;
 			gen++;
 			isActive = false;
-			resetToPoster();
+			fwd.pause();
+			rev.pause();
 		};
 		viewportObserver?.observe(container);
-		if (autoplayOnCenter) centerTargets.push(container);
+		centerObserver?.observe(trigger);
 	});
-
-	if (autoplayOnCenter) observeCenter();
 }
 
 function initScrollReveals(): void {
