@@ -52,21 +52,6 @@ export interface PortfolioProject {
 	itchHref?: string;
 }
 
-export interface FloatingProjectIconItem {
-	id: string;
-	project: PortfolioProject;
-	size: number;
-	xDesktop: string;
-	yDesktop: string;
-	rot: string;
-	fx: string;
-	fy: string;
-	delayMs: number;
-	depth: number;
-	bobDuration: string;
-	swayDuration: string;
-}
-
 export interface DockFolder {
 	id: 'ios' | 'software' | 'games';
 	label: string;
@@ -254,101 +239,6 @@ export const ALL_PROJECTS: PortfolioProject[] = [
 	...IOS_PROJECTS,
 	...SOFTWARE_PROJECTS,
 	...GAMES_PROJECTS,
-];
-
-function findProject(slug: string): PortfolioProject {
-	const match = ALL_PROJECTS.find((project) => project.slug === slug);
-	if (!match) {
-		throw new Error(`Missing project for floating icon: ${slug}`);
-	}
-	return match;
-}
-
-export const FLOATING_PROJECT_ICONS: FloatingProjectIconItem[] = [
-	{
-		id: 'float-glassicons',
-		project: findProject('GlassIcons'),
-		size: 64,
-		xDesktop: 'clamp(-390px, -34vw, -295px)',
-		yDesktop: '-18px',
-		rot: '-7deg',
-		fx: '-44px',
-		fy: '-56px',
-		delayMs: 320,
-		depth: 0.56,
-		bobDuration: '4.1s',
-		swayDuration: '5.7s',
-	},
-	{
-		id: 'float-glassdays',
-		project: findProject('Glassdays'),
-		size: 78,
-		xDesktop: 'clamp(-470px, -40vw, -365px)',
-		yDesktop: '166px',
-		rot: '-9deg',
-		fx: '-78px',
-		fy: '-22px',
-		delayMs: 380,
-		depth: 0.74,
-		bobDuration: '3.6s',
-		swayDuration: '5.1s',
-	},
-	{
-		id: 'float-pdfeditor',
-		project: findProject('PDFEditor'),
-		size: 62,
-		xDesktop: 'clamp(-395px, -33vw, -290px)',
-		yDesktop: '300px',
-		rot: '6deg',
-		fx: '-64px',
-		fy: '52px',
-		delayMs: 480,
-		depth: 0.9,
-		bobDuration: '3.4s',
-		swayDuration: '4.6s',
-	},
-	{
-		id: 'float-roomplaner',
-		project: findProject('RoomPlaner'),
-		size: 64,
-		xDesktop: 'clamp(295px, 34vw, 390px)',
-		yDesktop: '-16px',
-		rot: '7deg',
-		fx: '44px',
-		fy: '-56px',
-		delayMs: 360,
-		depth: 0.58,
-		bobDuration: '3.9s',
-		swayDuration: '4.9s',
-	},
-	{
-		id: 'float-muteonlocation',
-		project: findProject('MuteOnLocation'),
-		size: 78,
-		xDesktop: 'clamp(365px, 40vw, 470px)',
-		yDesktop: '168px',
-		rot: '8deg',
-		fx: '78px',
-		fy: '-22px',
-		delayMs: 430,
-		depth: 0.76,
-		bobDuration: '4.4s',
-		swayDuration: '5.5s',
-	},
-	{
-		id: 'float-roguecolor',
-		project: findProject('RogueColor'),
-		size: 62,
-		xDesktop: 'clamp(290px, 33vw, 395px)',
-		yDesktop: '298px',
-		rot: '-7deg',
-		fx: '64px',
-		fy: '52px',
-		delayMs: 540,
-		depth: 0.88,
-		bobDuration: '4.2s',
-		swayDuration: '5.3s',
-	},
 ];
 
 export const DOCK_FOLDERS: DockFolder[] = [

@@ -68,12 +68,14 @@ export const PROJECT_ROUTE_ALIASES = Object.fromEntries(
 
 /**
  * Projects with a privacy policy. The first language is the default and lives at
- * /<Slug>/privacy; the others live at /<Slug>/privacy/<lang>.
- * @type {{ slug: CanonicalProjectSlug; productName: string; languages: string[] }[]}
+ * /<Slug>/privacy; the others live at /<Slug>/privacy/<lang>. `updated` is the
+ * policy's last revision date (YYYY-MM-DD).
+ * @type {{ slug: CanonicalProjectSlug; productName: string; languages: string[]; updated: string }[]}
  */
 export const PRIVACY_POLICY_ROUTES = [
-	{ slug: 'Glassdays', productName: 'Glassdays', languages: ['en', 'de', 'es'] },
-	{ slug: 'MuteOnLocation', productName: 'Mute On Location', languages: ['en'] },
+	{ slug: 'Glassdays', productName: 'Glassdays', languages: ['en', 'de', 'es'], updated: '2026-09-07' },
+	{ slug: 'GlassIcons', productName: 'Glass Icons', languages: ['en'], updated: '2026-12-06' },
+	{ slug: 'MuteOnLocation', productName: 'Mute On Location', languages: ['en'], updated: '2026-09-07' },
 ];
 
 /**

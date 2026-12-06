@@ -46,53 +46,6 @@ function initThemeToggle(): void {
 	});
 }
 
-function initHeroParallaxAndIcons(): void {
-	const hero = document.getElementById('top');
-	const stage = document.getElementById('hero-float-stage');
-	if (!hero || !stage) return;
-
-	const floatButtons = stage.querySelectorAll<HTMLElement>('[data-float-card]');
-	floatButtons.forEach((btn) => {
-		btn.addEventListener('click', () => {
-			const mark = btn.closest('.hero-float-mark');
-			if (!mark) return;
-			mark.classList.add('is-popped');
-			window.setTimeout(() => mark.classList.remove('is-popped'), 360);
-		});
-	});
-
-	if (prefersReducedMotion() || !window.matchMedia('(pointer: fine)').matches) {
-		return;
-	}
-
-	let rafId = 0;
-	let targetX = 0;
-	let targetY = 0;
-
-	hero.addEventListener('pointermove', (event) => {
-		const rect = stage.getBoundingClientRect();
-		if (rect.width === 0 || rect.height === 0) return;
-
-		const normX = (event.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
-		const normY = (event.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
-		targetX = Math.max(-1, Math.min(1, normX)) * 4;
-		targetY = Math.max(-1, Math.min(1, normY)) * 3;
-
-		if (!rafId) {
-			rafId = requestAnimationFrame(() => {
-				stage.style.setProperty('--px', `${targetX.toFixed(1)}px`);
-				stage.style.setProperty('--py', `${targetY.toFixed(1)}px`);
-				rafId = 0;
-			});
-		}
-	});
-
-	hero.addEventListener('pointerleave', () => {
-		stage.style.setProperty('--px', '0px');
-		stage.style.setProperty('--py', '0px');
-	});
-}
-
 function initSoftwareFilter(): void {
 	const filterBar = document.getElementById('software-filter-bar');
 	const indicator = filterBar?.querySelector<HTMLElement>('[data-filter-indicator]');
@@ -267,28 +220,58 @@ function initDockAndSectionSync(): void {
 		sections.forEach((section) => observer.observe(section));
 	}
 
-	// Liquid sheen + subtle macOS magnification on desktop
-	if (dock && !prefersReducedMotion() && window.matchMedia('(pointer: fine)').matches) {
-		dock.addEventListener('pointermove', (event) => {
-			const rect = dock.getBoundingClientRect();
-			dock.style.setProperty('--mx', `${event.clientX - rect.left}px`);
-			dock.style.setProperty('--my', `${event.clientY - rect.top}px`);
+	// Liquid sheen + macOS-style magnification. Mouse: follows the cursor. Touch: follows
+	// the finger while it is down on the dock, and springs back on release.
+	if (dock && !prefersReducedMotion()) {
+		const finePointer = window.matchMedia('(pointer: fine)');
+		let touchPointerId: number | null = null;
 
+		const magnify = (clientX: number, clientY: number, touch: boolean) => {
+			const rect = dock.getBoundingClientRect();
+			dock.style.setProperty('--mx', `${clientX - rect.left}px`);
+			dock.style.setProperty('--my', `${clientY - rect.top}px`);
+
+			const range = touch ? 96 : 110;
+			const maxScale = touch ? 0.2 : 0.11;
+			const maxLift = touch ? 7 : 4;
 			dockItems.forEach((item) => {
-				const itemRect = item.getBoundingClientRect();
-				const center = itemRect.left + itemRect.width / 2;
-				const dist = Math.abs(event.clientX - center);
-				const factor = Math.max(0, 1 - dist / 110);
-				const scale = 1 + factor * 0.11;
-				const lift = -factor * 4;
+				// offsetLeft ignores the transform we apply, so centers stay stable while scaling.
+				const center = rect.left + dock.clientLeft + item.offsetLeft + item.offsetWidth / 2;
+				const factor = Math.max(0, 1 - Math.abs(clientX - center) / range);
+				const eased = factor * factor * (3 - 2 * factor);
+				const scale = 1 + eased * maxScale;
+				const lift = -eased * maxLift;
 				item.style.transform = `translateY(${lift.toFixed(1)}px) scale(${scale.toFixed(3)})`;
 			});
-		});
+		};
 
-		dock.addEventListener('pointerleave', () => {
+		const release = () => {
+			touchPointerId = null;
+			dock.classList.remove('is-touching');
 			dockItems.forEach((item) => {
 				item.style.transform = '';
 			});
+		};
+
+		dock.addEventListener('pointerdown', (event) => {
+			if (event.pointerType === 'mouse') return;
+			touchPointerId = event.pointerId;
+			dock.classList.add('is-touching');
+			magnify(event.clientX, event.clientY, true);
+		});
+
+		dock.addEventListener('pointermove', (event) => {
+			if (event.pointerType === 'mouse') {
+				if (finePointer.matches) magnify(event.clientX, event.clientY, false);
+				return;
+			}
+			if (event.pointerId === touchPointerId) magnify(event.clientX, event.clientY, true);
+		});
+
+		dock.addEventListener('pointerup', release);
+		dock.addEventListener('pointercancel', release);
+		dock.addEventListener('pointerleave', (event) => {
+			if (event.pointerType === 'mouse' || event.pointerId === touchPointerId) release();
 		});
 	}
 
@@ -433,13 +416,30 @@ function initHoverVideos(): void {
 								__pauseHoverVideo?: () => void;
 							};
 							if (entry.isIntersecting) {
-								if (canHover && !saveData) host.__warmHoverVideo?.();
+								if (!saveData) host.__warmHoverVideo?.();
 							} else {
 								host.__pauseHoverVideo?.();
 							}
 						});
 					},
 					{ rootMargin: '160px 0px', threshold: 0.01 },
+				)
+			: null;
+
+	// Touch screens have no hover: play the clip while its card sits in the middle band
+	// of the viewport, and reverse it once the card scrolls away.
+	const centerObserver =
+		!canHover && 'IntersectionObserver' in window
+			? new IntersectionObserver(
+					(entries) => {
+						entries.forEach((entry) => {
+							const host = entry.target as HTMLElement & {
+								__setCentered?: (centered: boolean) => void;
+							};
+							host.__setCentered?.(entry.isIntersecting);
+						});
+					},
+					{ rootMargin: '-35% 0px -35% 0px', threshold: 0 },
 				)
 			: null;
 
@@ -454,6 +454,7 @@ function initHoverVideos(): void {
 		let activeLayer: 'poster' | 'fwd' | 'rev' = 'poster';
 		let hasPlayedOnce = false;
 		let isActive = false;
+		let isCentered = false;
 		let gen = 0;
 
 		const showLayer = (layer: 'poster' | 'fwd' | 'rev') => {
@@ -509,9 +510,9 @@ function initHoverVideos(): void {
 		};
 
 		const startReverse = async () => {
-			const stillHovered = trigger.matches(':hover');
+			const stillHovered = canHover && trigger.matches(':hover');
 			const stillFocused = trigger.contains(document.activeElement);
-			if (stillHovered || stillFocused) return;
+			if (stillHovered || stillFocused || isCentered) return;
 			if (!isActive && activeLayer === 'poster') return;
 
 			isActive = false;
@@ -567,12 +568,20 @@ function initHoverVideos(): void {
 			void startReverse();
 		});
 
-		const host = container as HTMLElement & {
+		const host = trigger as HTMLElement & {
+			__setCentered?: (centered: boolean) => void;
+		};
+		host.__setCentered = (centered) => {
+			isCentered = centered;
+			void (centered ? startForward() : startReverse());
+		};
+
+		const videoHost = container as HTMLElement & {
 			__warmHoverVideo?: () => void;
 			__pauseHoverVideo?: () => void;
 		};
-		host.__warmHoverVideo = ensureLoaded;
-		host.__pauseHoverVideo = () => {
+		videoHost.__warmHoverVideo = ensureLoaded;
+		videoHost.__pauseHoverVideo = () => {
 			if (!isActive && activeLayer === 'poster') return;
 			gen++;
 			isActive = false;
@@ -580,6 +589,7 @@ function initHoverVideos(): void {
 			rev.pause();
 		};
 		viewportObserver?.observe(container);
+		centerObserver?.observe(trigger);
 	});
 }
 
@@ -610,7 +620,6 @@ function initScrollReveals(): void {
 function bootstrap(): void {
 	initScrollHeader();
 	initThemeToggle();
-	initHeroParallaxAndIcons();
 	initHoverVideos();
 	initSoftwareFilter();
 	initCopyEmail();
