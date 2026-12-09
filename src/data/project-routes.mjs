@@ -37,6 +37,10 @@ export const STATIC_PAGE_ROUTES = [
 		aliases: ['about'],
 	},
 	{
+		slug: 'contact',
+		aliases: ['contact'],
+	},
+	{
 		slug: 'resume',
 		aliases: ['resume', 'cv'],
 	},
@@ -101,7 +105,6 @@ const LEGACY_PATHS = {
 	'apps/mute-on-location': '/MuteOnLocation',
 	'apps/mute-on-location/privacy': '/MuteOnLocation/privacy',
 	'apps/rogue-color': '/RogueColor',
-	contact: '/#contact',
 };
 
 /**
