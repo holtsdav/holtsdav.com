@@ -9,8 +9,8 @@
 	--bg-canvas: #FAF9F5;
 	--bg-band: #F2F0E8;
 	--bg-card: #FFFFFF;
-	--bg-glass: rgba(255, 255, 255, 0.78);
-	--bg-dock: rgba(255, 255, 255, 0.58);
+	--bg-glass: rgba(255, 255, 255, 0.86);
+	--bg-dock: rgba(255, 255, 255, 0.8);
 
 	--ink-primary: #17171B;
 	--ink-secondary: #565660;
@@ -27,8 +27,8 @@
 	--bg-canvas: #0B0C10;
 	--bg-band: #11131A;
 	--bg-card: #151822;
-	--bg-glass: rgba(21, 24, 34, 0.78);
-	--bg-dock: rgba(24, 27, 38, 0.64);
+	--bg-glass: rgba(21, 24, 34, 0.86);
+	--bg-dock: rgba(24, 27, 38, 0.82);
 
 	--ink-primary: #F4F5F8;
 	--ink-secondary: #A6A8B6;
@@ -39,8 +39,9 @@
 }
 
 @layer base {
+	/* No scroll-behavior: smooth here: it makes a fresh load of /#games crawl down the whole page.
+	   In-page section links get a short scripted scroll instead (scrollToSection in interactions.ts). */
 	html {
-		scroll-behavior: smooth;
 		background-color: var(--bg-canvas);
 		color: var(--ink-primary);
 		font-family: var(--font-sans);
@@ -163,8 +164,8 @@
 #site-header-nav[data-scrolled="true"] {
 	max-width: 50rem;
 	background-color: var(--bg-glass);
-	backdrop-filter: blur(22px) saturate(165%);
-	-webkit-backdrop-filter: blur(22px) saturate(165%);
+	--glass-blur: blur(32px) saturate(170%);
+	backdrop-filter: var(--glass-blur);
 	border-color: var(--border-hairline);
 	box-shadow: 0 14px 36px -14px rgba(15, 23, 42, 0.16), 0 1px 0 rgba(255, 255, 255, 0.45) inset;
 }
@@ -189,6 +190,49 @@
 	animation: hf-sonar 2.4s cubic-bezier(0, 0, 0.58, 1) infinite;
 }
 
+/* Desktop hero: project icons scattered around the wordmark (each sets --x/--y/--s/--rot/--depth/--d).
+   The layer's --px/--py follow the pointer by a few px; --depth scales that per icon for a gentle parallax. */
+.hero-float {
+	--px: 0px;
+	--py: 0px;
+}
+
+.hero-float-mark {
+	position: absolute;
+	left: calc(50% + var(--x));
+	top: var(--y);
+	width: var(--s);
+	height: var(--s);
+	margin-left: calc(var(--s) / -2);
+	translate: calc(var(--px) * var(--depth)) calc(var(--py) * var(--depth));
+	transition: translate 1.4s var(--ease-spring);
+}
+
+.hero-float-card {
+	display: block;
+	width: 100%;
+	height: 100%;
+	transform: rotate(var(--rot));
+	animation: hero-float-in 1s var(--ease-spring) var(--d) both;
+	transition: scale 0.35s var(--ease-bounce);
+}
+
+.hero-float-card:hover,
+.hero-float-card:focus-visible {
+	scale: 1.08;
+}
+
+@keyframes hero-float-in {
+	0% {
+		opacity: 0;
+		transform: translate(var(--fx), var(--fy)) rotate(calc(var(--rot) + 20deg)) scale(0.6);
+	}
+	100% {
+		opacity: 1;
+		transform: translate(0, 0) rotate(var(--rot)) scale(1);
+	}
+}
+
 /* Gentle non-forced IntersectionObserver section reveal */
 .js-ready .reveal-section {
 	opacity: 0;
@@ -206,8 +250,8 @@
 	position: relative;
 	isolation: isolate;
 	background: var(--bg-dock);
-	backdrop-filter: blur(26px) saturate(180%);
-	-webkit-backdrop-filter: blur(26px) saturate(180%);
+	--glass-blur: blur(32px) saturate(180%);
+	backdrop-filter: var(--glass-blur);
 	border: 1px solid rgba(255, 255, 255, 0.62);
 	box-shadow:
 		inset 1px 1px 0 rgba(255, 255, 255, 0.85),
@@ -300,9 +344,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	html {
-		scroll-behavior: auto;
-	}
 	.js-ready .hero-word,
 	.hf-sonar-ring,
 	.dock-popover[data-open="true"] {
@@ -314,6 +355,7 @@
 	.dock-folder-flap,
 	.swap-btn .swap-a,
 	.js-ready .reveal-section,
+	.hero-float-mark,
 	#site-header-nav {
 		transition: none !important;
 		transform: none !important;
@@ -326,4 +368,15 @@
 	.swap-btn .swap-b {
 		display: none;
 	}
+	.hero-float-card {
+		animation: none !important;
+		transition: none !important;
+	}
+}
+
+/* Safari < 18 only knows the prefixed property. It lives in its own rule because the CSS
+   minifier collapses a prefixed/unprefixed pair in one block down to the unprefixed one. */
+#site-header-nav[data-scrolled="true"],
+.liquid-dock {
+	-webkit-backdrop-filter: var(--glass-blur);
 }

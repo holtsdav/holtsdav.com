@@ -18,6 +18,8 @@
 		<h2>Location information</h2>
 		<p>If you use location features, macOS may provide the app with your current location so it can determine whether you are inside one of your saved Target Locations. Smart Monitoring can also use macOS location-condition events to detect when you enter a saved location.</p>
 		<p>The app stores your saved Target Locations locally in its macOS app container. A saved location can include its name, address, coordinates, radius, enabled state, and dates used for the local record. The app does not upload this information to the developer and does not retain a location history.</p>
+		<p>Depending on the mode you choose, the app checks your location when your Mac wakes from sleep, when you unlock it, when it joins a different network, when macOS reports that you arrived at or left a saved location, or when you click Scan Now.</p>
+		<p>To know when to check again, the app notices when your Mac wakes from sleep, is unlocked, or its network connection changes. It does not read network names, network traffic, or browsing activity.</p>
 		<p>You can turn off Location Services for Mute On Location in macOS System Settings. Location-based features will then be unavailable until access is restored.</p>
 	</section>
 
@@ -39,8 +41,13 @@
 	</section>
 
 	<section>
+		<h2>Diagnostics</h2>
+		<p>The app writes short diagnostic messages, such as when a location check started, how accurate it was, and whether it succeeded, to the macOS system log on your Mac. Coordinates and the names of your saved places are not written to the log, and the app does not send these messages anywhere.</p>
+	</section>
+
+	<section>
 		<h2>Local storage and retention</h2>
-		<p>Saved locations and app settings are stored locally using macOS app storage. Temporary location results used for an evaluation are held in memory and are not written as a location history. Removing a saved location removes it from the app’s saved local data. Uninstalling the app removes its app container according to macOS behavior.</p>
+		<p>Saved locations and app settings are stored locally using macOS app storage. Temporary location results used for an evaluation are held in memory and are not written as a location history. Removing a saved location removes it from the app’s saved local data. Deleting the app may not remove its data, because macOS can keep it after uninstall. To remove it completely, also delete <code>~/Library/Containers/com.holtsdav.MuteOnLocation</code>.</p>
 	</section>
 
 	<section>
