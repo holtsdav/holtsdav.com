@@ -99,11 +99,11 @@ const initialActiveItem =
 							<stop offset="100%" stop-color="#F43F5E" />
 						</linearGradient>
 					</defs>
-					<!-- Inset to the folders' 30px footprint so Home does not look larger than them. -->
-					<rect x="5" y="5" width="30" height="30" rx="8.5" fill="url(#dock-home-g)" />
+					<!-- 32px tile: matches the folders' 34px width optically (squares read larger than wide folders). -->
+					<rect x="4" y="4" width="32" height="32" rx="9" fill="url(#dock-home-g)" />
 					<path
 						d="M11 20.5 20 12l9 8.5M14 18.5V28h4.5v-5h3v5H26v-9.5"
-						transform="translate(20 20) scale(0.75) translate(-20 -20)"
+						transform="translate(20 20) scale(0.8) translate(-20 -20)"
 						fill="none"
 						stroke="#fff"
 						stroke-width="2.8"
@@ -150,6 +150,7 @@ const initialActiveItem =
 									<stop offset="100%" stop-color={pal.frontBot} />
 								</linearGradient>
 							</defs>
+							<g transform="translate(20 21) scale(1.13) translate(-20 -21)">
 							<path
 								d="M5 12a3 3 0 0 1 3-3h7.5l3 3H32a3 3 0 0 1 3 3v15a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V12Z"
 								fill={`url(#dock-back-${folder.id})`}
@@ -164,6 +165,7 @@ const initialActiveItem =
 								rx="3"
 								fill={`url(#dock-front-${folder.id})`}
 							/>
+							</g>
 						</svg>
 					</span>
 					<span class="text-[10px] font-semibold tracking-tight">{folder.label}</span>
@@ -185,9 +187,10 @@ const initialActiveItem =
 				class="dock-item-btn group relative flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[var(--ink-secondary)] focus-visible:outline-2 focus-visible:outline-blue-500 data-[active=true]:text-[var(--ink-primary)]"
 			>
 				<span
-					class="grid h-8 w-8 place-items-center rounded-full shadow-xs transition-shadow duration-200 group-hover:shadow-md sm:h-9 sm:w-9"
+					class="grid h-8 w-8 place-items-center sm:h-9 sm:w-9"
 					aria-hidden="true"
 				>
+					<!-- 85% of the slot so the round photo matches the home tile and folders instead of filling the whole box. -->
 					<img
 						src="/holtsdav-icon.jpg"
 						alt=""
@@ -195,7 +198,7 @@ const initialActiveItem =
 						height="36"
 						loading="eager"
 						decoding="async"
-						class="h-full w-full rounded-full object-cover ring-1 ring-black/10 dark:ring-white/15"
+						class="h-[85%] w-[85%] rounded-full object-cover shadow-xs ring-1 ring-black/10 dark:ring-white/15"
 					/>
 				</span>
 				<span class="text-[10px] font-semibold tracking-tight">About</span>
