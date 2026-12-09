@@ -2,6 +2,102 @@ function prefersReducedMotion(): boolean {
 	return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+/** Document-relative top of an element. Uses offsets, so the reveal-section translate does not skew it. */
+function documentTop(el: HTMLElement): number {
+	let top = 0;
+	let node: HTMLElement | null = el;
+	while (node) {
+		top += node.offsetTop;
+		node = node.offsetParent as HTMLElement | null;
+	}
+	return top;
+}
+
+/**
+ * Scrolls to a section in at most ~0.6s, however far away it is. Native smooth scrolling
+ * crawls across long distances; this eases out quickly instead. Wheel or touch input cancels it.
+ */
+function scrollToSection(target: HTMLElement): void {
+	const margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+	const maxY = document.documentElement.scrollHeight - window.innerHeight;
+	const to = Math.min(maxY, Math.max(0, documentTop(target) - margin));
+	const from = window.scrollY;
+	const distance = to - from;
+	if (prefersReducedMotion() || Math.abs(distance) < 2) {
+		window.scrollTo(0, to);
+		return;
+	}
+
+	const duration = Math.min(600, 260 + Math.abs(distance) * 0.12);
+	const start = performance.now();
+	let cancelled = false;
+	const cancel = () => {
+		cancelled = true;
+	};
+	window.addEventListener('wheel', cancel, { passive: true, once: true });
+	window.addEventListener('touchstart', cancel, { passive: true, once: true });
+
+	const step = (now: number) => {
+		if (cancelled) return;
+		const t = Math.min(1, (now - start) / duration);
+		const eased = 1 - Math.pow(1 - t, 3);
+		window.scrollTo(0, from + distance * eased);
+		if (t < 1) {
+			requestAnimationFrame(step);
+		} else {
+			window.removeEventListener('wheel', cancel);
+			window.removeEventListener('touchstart', cancel);
+		}
+	};
+	requestAnimationFrame(step);
+}
+
+/** Same-page links to a section (View work, Contact, dock Home) use the quick scroll above. */
+function initSectionLinks(): void {
+	document.addEventListener('click', (event) => {
+		if (event.defaultPrevented || event.button !== 0) return;
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[href*="#"]');
+		if (!link || link.target === '_blank') return;
+
+		const url = new URL(link.href);
+		if (url.origin !== window.location.origin || url.pathname !== window.location.pathname) return;
+		const target = document.getElementById(decodeURIComponent(url.hash.slice(1)));
+		if (!target?.hasAttribute('data-section')) return;
+
+		event.preventDefault();
+		scrollToSection(target);
+		history.replaceState(history.state, '', url.hash);
+	});
+}
+
+/**
+ * Back links go through browser history when the visitor came from the page the link points to,
+ * so the browser restores their exact scroll position. Opened directly, they navigate as normal.
+ */
+function initBackLinks(): void {
+	const normalize = (path: string) => path.toLowerCase().replace(/\/+$/, '') || '/';
+	document.querySelectorAll<HTMLAnchorElement>('a[data-back-link]').forEach((link) => {
+		link.addEventListener('click', (event) => {
+			if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+			if (!document.referrer || window.history.length < 2) return;
+
+			let referrer: URL;
+			try {
+				referrer = new URL(document.referrer);
+			} catch {
+				return;
+			}
+			const destination = new URL(link.href);
+			if (referrer.origin !== window.location.origin) return;
+			if (normalize(referrer.pathname) !== normalize(destination.pathname)) return;
+
+			event.preventDefault();
+			window.history.back();
+		});
+	});
+}
+
 function initScrollHeader(): void {
 	const nav = document.getElementById('site-header-nav');
 	if (!nav) return;
@@ -293,7 +389,7 @@ function initDockAndSectionSync(): void {
 		if (selector) {
 			const target = document.querySelector(selector);
 			if (target) {
-				target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+				scrollToSection(target as HTMLElement);
 				return;
 			}
 		}
@@ -1015,10 +1111,40 @@ function initScrollReveals(): void {
 				}
 			});
 		},
-		{ threshold: 0.08 },
+		// Fire as soon as a sliver shows, so the section peeking in under the hero is not left invisible.
+		{ threshold: 0, rootMargin: '0px 0px -40px 0px' },
 	);
 
 	sections.forEach((section) => observer.observe(section));
+}
+
+/** Desktop hero icons drift a few px with the pointer; each icon scales it by its own --depth. */
+function initHeroFloat(): void {
+	const layer = document.getElementById('hero-float');
+	if (!layer || prefersReducedMotion()) return;
+	if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+
+	const MAX_SHIFT = 10;
+	let frame = 0;
+	let nx = 0;
+	let ny = 0;
+
+	window.addEventListener(
+		'pointermove',
+		(event) => {
+			// Past the hero the icons are off-screen; skip the style writes.
+			if (window.scrollY > window.innerHeight) return;
+			nx = (event.clientX / window.innerWidth) * 2 - 1;
+			ny = (event.clientY / window.innerHeight) * 2 - 1;
+			if (frame) return;
+			frame = requestAnimationFrame(() => {
+				frame = 0;
+				layer.style.setProperty('--px', `${(nx * MAX_SHIFT).toFixed(1)}px`);
+				layer.style.setProperty('--py', `${(ny * MAX_SHIFT).toFixed(1)}px`);
+			});
+		},
+		{ passive: true },
+	);
 }
 
 function bootstrap(): void {
@@ -1029,6 +1155,9 @@ function bootstrap(): void {
 	initCopyEmail();
 	initDockAndSectionSync();
 	initScrollReveals();
+	initHeroFloat();
+	initSectionLinks();
+	initBackLinks();
 }
 
 bootstrap();

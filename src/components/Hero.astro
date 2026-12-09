@@ -1,11 +1,26 @@
 ---
 import ParticleWordmark from './ParticleWordmark.astro';
+import ProjectAppIcon from './ProjectAppIcon.astro';
+import { ALL_PROJECTS } from '../data/portfolio';
+
+// Desktop-only scatter around the wordmark. x is measured from the centre, y from the top of the
+// wordmark box; depth scales the pointer parallax, d staggers the fly-in, fx/fy is where it flies in from.
+const floatSpots: Record<string, string> = {
+	Glassdays: '--x: max(-540px, -37vw); --y: -10px; --s: 88px; --rot: -8deg; --depth: 1.2; --d: 0.45s; --fx: -120px; --fy: -40px;',
+	GlassIcons: '--x: max(-300px, -21vw); --y: -84px; --s: 60px; --rot: 6deg; --depth: 0.6; --d: 0.6s; --fx: -40px; --fy: -80px;',
+	BudgetCard: '--x: max(-430px, -30vw); --y: 250px; --s: 72px; --rot: 5deg; --depth: 0.9; --d: 0.7s; --fx: -100px; --fy: 80px;',
+	RogueColor: '--x: max(-270px, -19vw); --y: 330px; --s: 56px; --rot: -4deg; --depth: 0.7; --d: 0.82s; --fx: -40px; --fy: 100px;',
+	MuteOnLocation: '--x: min(540px, 37vw); --y: -10px; --s: 84px; --rot: 7deg; --depth: 1.2; --d: 0.52s; --fx: 120px; --fy: -40px;',
+	RoomPlaner: '--x: min(300px, 21vw); --y: -84px; --s: 60px; --rot: -5deg; --depth: 0.6; --d: 0.66s; --fx: 40px; --fy: -80px;',
+	PDFEditor: '--x: min(430px, 30vw); --y: 250px; --s: 72px; --rot: -6deg; --depth: 0.9; --d: 0.76s; --fx: 100px; --fy: 80px;',
+};
+const floatProjects = ALL_PROJECTS.filter((project) => floatSpots[project.slug]);
 ---
 
 <section
 	id="top"
 	data-section="top"
-	class="relative flex min-h-svh flex-col justify-center overflow-hidden pt-28 pb-20 sm:pt-32 sm:pb-24 lg:pt-36 lg:pb-28"
+	class="relative flex min-h-[calc(100svh-11rem)] flex-col justify-center overflow-x-clip pt-28 pb-12 sm:min-h-[calc(100svh-10rem)] sm:pt-32 sm:pb-16 xl:pt-40"
 >
 	<!-- Sunlit subtle wash + crisp studio grid -->
 	<div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
@@ -14,6 +29,24 @@ import ParticleWordmark from './ParticleWordmark.astro';
 	</div>
 
 	<div class="relative mx-auto w-full max-w-6xl px-5 sm:px-8">
+		<!-- Desktop: project icons float around the wordmark. Decorative shortcuts; the cards below are the accessible route. -->
+		<div id="hero-float" class="hero-float pointer-events-none absolute inset-0 z-20 hidden xl:block" aria-hidden="true">
+			{floatProjects.map((project) => (
+				<span class="hero-float-mark" style={floatSpots[project.slug]}>
+					<a
+						href={project.href}
+						tabindex="-1"
+						class="hero-float-card peer pointer-events-auto"
+					>
+						<ProjectAppIcon project={project} size="fill" loading="eager" />
+					</a>
+					<span class="pointer-events-none absolute top-full left-1/2 mt-2.5 -translate-x-1/2 translate-y-1 whitespace-nowrap rounded-full border border-black/[0.08] bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-zinc-900 opacity-0 shadow-md transition-all duration-200 peer-hover:translate-y-0 peer-hover:opacity-100 dark:border-white/15 dark:bg-zinc-900/95 dark:text-white">
+						{project.title}
+					</span>
+				</span>
+			))}
+		</div>
+
 		<!-- Centered Interactive Particle Wordmark + Editorial Tagline -->
 		<div class="relative z-10 mx-auto max-w-3xl text-center">
 			<ParticleWordmark />
@@ -45,7 +78,7 @@ import ParticleWordmark from './ParticleWordmark.astro';
 				>
 					<span class="swap-track">
 						<span class="swap-a">About me</span>
-						<span class="swap-b" aria-hidden="true">Say hello →</span>
+						<span class="swap-b" aria-hidden="true">Say hello</span>
 					</span>
 				</a>
 			</div>
