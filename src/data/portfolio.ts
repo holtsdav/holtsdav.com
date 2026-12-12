@@ -2,6 +2,7 @@ export type ProjectDemoKind =
 	| 'glassdays'
 	| 'glassicons'
 	| 'budgetcard'
+	| 'saveshelf'
 	| 'muteonlocation'
 	| 'roomplaner'
 	| 'pdfeditor'
@@ -11,6 +12,7 @@ export type ProjectIconGlyph =
 	| 'hourglass'
 	| 'layers'
 	| 'card'
+	| 'shelf'
 	| 'map-pin'
 	| 'blueprint'
 	| 'file-text'
@@ -164,6 +166,23 @@ export const IOS_PROJECTS: PortfolioProject[] = [
 		appIconDarkSrc: '/app-icons/budgetcard-dark.webp',
 		githubHref: 'https://github.com/holtsdav',
 		appStoreHref: 'https://apps.apple.com',
+	},
+	{
+		slug: 'SaveShelf',
+		href: '/SaveShelf',
+		group: 'iOS',
+		category: 'iOS',
+		title: 'SaveShelf',
+		tagline: 'More Info coming soon',
+		platform: 'iPhone & iPad',
+		stack: ['Soon', 'Soon', 'Soon'],
+		accent: '#6366F1',
+		demoKind: 'saveshelf',
+		iconAccentFrom: '#818CF8',
+		iconAccentTo: '#4F46E5',
+		iconGlyph: 'shelf',
+		glyphIsLogo: true,
+		githubHref: 'https://github.com/holtsdav',
 	},
 ];
 
