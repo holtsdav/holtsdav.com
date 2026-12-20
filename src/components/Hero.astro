@@ -9,8 +9,8 @@ const floatSpots: Record<string, string> = {
 	BudgetCard: '--x: max(-540px, -37vw); --y: -10px; --s: 88px; --rot: -8deg; --depth: 1.2; --d: 0.45s; --fx: -120px; --fy: -40px;',
 	GlassIcons: '--x: max(-300px, -21vw); --y: -84px; --s: 60px; --rot: 6deg; --depth: 0.6; --d: 0.6s; --fx: -40px; --fy: -80px;',
 	Glassdays: '--x: max(-430px, -30vw); --y: 250px; --s: 72px; --rot: 5deg; --depth: 0.9; --d: 0.7s; --fx: -100px; --fy: 80px;',
-	MuteOnLocation: '--x: min(540px, 37vw); --y: -10px; --s: 84px; --rot: 7deg; --depth: 1.2; --d: 0.52s; --fx: 120px; --fy: -40px;',
-	RoomPlaner: '--x: min(300px, 21vw); --y: -84px; --s: 60px; --rot: -5deg; --depth: 0.6; --d: 0.66s; --fx: 40px; --fy: -80px;',
+	SaveShelf: '--x: min(540px, 37vw); --y: -10px; --s: 84px; --rot: 7deg; --depth: 1.2; --d: 0.52s; --fx: 120px; --fy: -40px;',
+	MuteOnLocation: '--x: min(300px, 21vw); --y: -84px; --s: 60px; --rot: -5deg; --depth: 0.6; --d: 0.66s; --fx: 40px; --fy: -80px;',
 	RogueColor: '--x: min(430px, 30vw); --y: 250px; --s: 72px; --rot: -6deg; --depth: 0.9; --d: 0.76s; --fx: 100px; --fy: 80px;',
 };
 const floatProjects = ALL_PROJECTS.filter((project) => floatSpots[project.slug]);
@@ -67,7 +67,7 @@ const floatProjects = ALL_PROJECTS.filter((project) => floatSpots[project.slug])
 				>
 					<span class="swap-track">
 						<span class="swap-a">View work</span>
-						<span class="swap-b" aria-hidden="true">7 projects ↓</span>
+						<span class="swap-b" aria-hidden="true">{ALL_PROJECTS.length} projects ↓</span>
 					</span>
 				</a>
 
