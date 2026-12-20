@@ -181,7 +181,8 @@ export const IOS_PROJECTS: PortfolioProject[] = [
 		iconAccentFrom: '#818CF8',
 		iconAccentTo: '#4F46E5',
 		iconGlyph: 'shelf',
-		glyphIsLogo: true,
+		appIconSrc: '/app-icons/saveshelf-light.webp',
+		appIconDarkSrc: '/app-icons/saveshelf-dark.webp',
 		githubHref: 'https://github.com/holtsdav',
 	},
 ];
