@@ -1,5 +1,5 @@
-<p>This Privacy Policy explains how personal data is handled when you use the SaveShelf app for iOS and iPadOS.</p>
-<p>SaveShelf does not require a user account. Your game library belongs to you and stays on your device and in your personal iCloud account.</p>
+<p>This Privacy Policy explains how personal data is handled when you use the SaveShelf app for iOS and iPadOS, including its widgets and Live Activities.</p>
+<p>SaveShelf does not require a user account. Your game library belongs to you and stays on your device and in your personal iCloud account. Only the optional Pro price alerts keep a small amount of data on my servers, described in section 5.</p>
 
 	<section>
 		<h2>1. Data Controller</h2>
@@ -9,7 +9,8 @@
 
 	<section>
 		<h2>2. Your Collection and iCloud Sync</h2>
-		<p>Your game library, playtime logs, wishlist, platform selections, and app preferences are stored locally on your Apple device.</p>
+		<p>Your game library, playtime, play sessions and activity history (used for Insights and the Yearly Recap), game statuses, wishlist, collector case choices, platform selections, and app preferences are stored locally on your Apple device.</p>
+		<p>Home Screen widgets and Live Activities read a copy of this data from a storage area shared only between SaveShelf and its own extensions on your device. Nothing from widgets or Live Activities is sent to me.</p>
 		<p>If you are signed into iCloud, SaveShelf syncs this data across your own Apple devices using Apple iCloud (CloudKit). This data is stored in your private iCloud database managed by Apple Inc. I cannot read or access your private iCloud data. You can turn off iCloud sync or delete SaveShelf’s iCloud data at any time in your iOS Settings.</p>
 		<p>If you export or import a backup file in Settings, the file stays on your device and is never uploaded to my servers.</p>
 		<p>The legal basis for this processing is Article 6(1)(b) GDPR (providing the app features you use).</p>
@@ -17,7 +18,7 @@
 
 	<section>
 		<h2>3. App Backend and Security (Cloudflare &amp; Apple App Attest)</h2>
-		<p>To load game information, search results, and prices, SaveShelf connects to my API hosted on Cloudflare Workers, a service provided by Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, USA.</p>
+		<p>To load game information, search results, and prices, and to manage price alerts, SaveShelf connects to my API hosted on Cloudflare Workers, a service provided by Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, USA.</p>
 		<p>When the app connects to the API, Cloudflare processes technical connection and request data needed to deliver and protect the service, including:</p>
 		<ul>
 			<li>IP address and basic request headers</li>
@@ -36,29 +37,45 @@
 	</section>
 
 	<section>
-		<h2>5. Third-Party Content, Prices, and Trailers</h2>
+		<h2>5. Price Alerts (SaveShelf Pro, Supabase)</h2>
+		<p>Price alerts are an optional SaveShelf Pro feature. When you create an alert, SaveShelf checks prices for you in the background and sends a notification when a game drops to your target price. For this, the following data is stored in a database operated by Supabase Pte. Ltd., 65 Chulia Street #38-02/03, OCBC Centre, Singapore 049513, and hosted in the European Union (Frankfurt, Germany):</p>
+		<ul>
+			<li>An anonymous app user ID created by RevenueCat (not your name, email, or Apple ID) and whether your Pro subscription is active, with its expiry date</li>
+			<li>An anonymous install ID derived from Apple App Attest, used to link your own devices to your alerts</li>
+			<li>The Apple push notification token of each device that receives alerts, and the device language used to write the notification</li>
+			<li>Your time zone and quiet hours, so alerts are not delivered at night</li>
+			<li>Your alerts: the game, store region and platform, your target price, and when an alert was last triggered and delivered</li>
+		</ul>
+		<p>No game library, playtime, or iCloud data is sent for alerts. The legal basis is Article 6(1)(b) GDPR (providing the feature you requested) and Article 6(1)(a) GDPR for notifications.</p>
+		<p><strong>Retention:</strong> You can pause or delete any alert in the app at any time. An alert expires automatically 180 days after you last changed it. A device’s push token is deleted when you turn off price alerts on that device or when Apple reports it as no longer valid. If your Pro subscription ends, your alerts are paused and no further notifications are sent. To delete all remaining alert data immediately, email me and I will help you identify and erase it.</p>
+		<p>Supabase processes this data on my behalf under its <a href="https://supabase.com/legal/dpa" target="_blank" rel="noreferrer">Data Processing Addendum</a> (Art. 28 GDPR), which is part of Supabase’s terms of service. Where Supabase or its sub-processors access data from outside the EU, the Standard Contractual Clauses (SCCs) of the European Commission included in that addendum apply. For more details, consult <a href="https://supabase.com/privacy" target="_blank" rel="noreferrer">Supabase’s Privacy Policy</a>.</p>
+	</section>
+
+	<section>
+		<h2>6. Third-Party Content, Prices, and Trailers</h2>
 		<ul>
 			<li><strong>Game data and artwork (IGDB / Twitch):</strong> Game metadata is fetched via my backend from IGDB. Cover images and screenshots are loaded directly from IGDB’s image servers, which receive standard technical connection data (such as your IP address).</li>
-			<li><strong>Price comparison and affiliate links (AllKeyShop):</strong> When you view a game, my backend requests regional price offers from AllKeyShop without sharing your personal identity. Opening a shop link takes you to an external website where that retailer’s privacy policy applies. SaveShelf may earn an affiliate commission on qualifying purchases at no extra cost to you.</li>
+			<li><strong>Price comparison and affiliate links (AllKeyShop):</strong> When you view a game, and when my backend checks prices for your price alerts, it requests regional price offers from AllKeyShop without sharing your personal identity. Opening a shop link takes you to an external website where that retailer’s privacy policy applies. SaveShelf may earn an affiliate commission on qualifying purchases at no extra cost to you.</li>
 			<li><strong>Game trailers (YouTube / Google):</strong> Trailer thumbnails and embedded videos are provided by YouTube (Google LLC, USA; EU-U.S. DPF certified). Videos only load when you tap Play, use YouTube’s privacy-enhanced embed (<code>youtube-nocookie.com</code>) without persistent cookies, and keep playback inside the player.</li>
 		</ul>
 	</section>
 
 	<section>
-		<h2>6. In-App Purchases and Notifications</h2>
+		<h2>7. In-App Purchases, Notifications, and Ratings</h2>
 		<ul>
-			<li><strong>In-App Purchases (Apple &amp; RevenueCat):</strong> Optional paid features or subscriptions (now or in future updates) are billed exclusively by Apple through the App Store. I never receive your payment details. To manage active subscriptions and restore purchases across devices, SaveShelf may use RevenueCat, Inc. (USA; SCCs), which processes an anonymous app user ID and App Store purchase receipts (Art. 6(1)(b) GDPR).</li>
-			<li><strong>Push Notifications (Apple Push Notification Service):</strong> Apple delivers silent background notifications to keep iCloud Sync up to date. Visible notifications (such as optional future price-drop alerts) are only sent if you grant permission, using an anonymous Apple device token and your chosen watched games (Art. 6(1)(a) GDPR). You can turn notifications off at any time in iOS Settings.</li>
+			<li><strong>In-App Purchases (Apple &amp; RevenueCat):</strong> SaveShelf Pro subscriptions and purchases are billed exclusively by Apple through the App Store. I never receive your payment details. To manage active subscriptions and restore purchases across devices, SaveShelf uses RevenueCat, Inc. (USA; SCCs), which processes an anonymous app user ID, App Store transaction data, and basic device information such as device model, iOS version, app version, and region. When you restore a purchase on a new install, RevenueCat informs my backend so your price alerts follow you to the new app user ID. The legal basis is Article 6(1)(b) GDPR.</li>
+			<li><strong>Push Notifications (Apple Push Notification Service):</strong> Apple delivers silent background notifications to keep iCloud Sync up to date. Visible price alert notifications are only sent if you create a price alert and grant notification permission (Art. 6(1)(a) GDPR). You can turn notifications off at any time in iOS Settings.</li>
+			<li><strong>App Store ratings:</strong> SaveShelf may occasionally show Apple’s standard rating prompt. Ratings and reviews are handled entirely by Apple; I do not receive any data from the prompt.</li>
 		</ul>
 	</section>
 
 	<section>
-		<h2>7. Tracking and Analytics</h2>
+		<h2>8. Tracking and Analytics</h2>
 		<p>SaveShelf does not use advertising SDKs, third-party analytics, or cross-app tracking. I do not sell your personal data.</p>
 	</section>
 
 	<section>
-		<h2>8. Your Rights</h2>
+		<h2>9. Your Rights</h2>
 		<p>Under Chapter III of the GDPR, you have the following rights regarding your personal data:</p>
 		<ul>
 			<li>Right of access (Art. 15 GDPR)</li>
@@ -67,6 +84,7 @@
 			<li>Right to restriction of processing (Art. 18 GDPR)</li>
 			<li>Right to data portability (Art. 20 GDPR)</li>
 			<li>Right to object to processing based on legitimate interests (Art. 21 GDPR)</li>
+			<li>Right to withdraw consent at any time, without affecting processing before the withdrawal (Art. 7(3) GDPR)</li>
 		</ul>
 		<p>You also have the right to lodge a complaint with a data protection supervisory authority (Art. 77 GDPR). The competent supervisory authority for Bavaria is the Bayerisches Landesamt für Datenschutzaufsicht (BayLDA), Promenade 18, 91522 Ansbach, Germany.</p>
 	</section>
