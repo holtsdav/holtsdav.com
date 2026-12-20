@@ -184,6 +184,7 @@ export const IOS_PROJECTS: PortfolioProject[] = [
 		appIconSrc: '/app-icons/saveshelf-light.webp',
 		appIconDarkSrc: '/app-icons/saveshelf-dark.webp',
 		githubHref: 'https://github.com/holtsdav',
+		appStoreHref: 'https://apps.apple.com',
 	},
 ];
 
