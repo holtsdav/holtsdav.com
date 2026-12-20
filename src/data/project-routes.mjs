@@ -85,7 +85,7 @@ export const PRIVACY_POLICY_ROUTES = [
 	{ slug: 'GlassIcons', productName: 'Glass Icons', languages: ['en'], updated: '2026-12-06' },
 	{ slug: 'MuteOnLocation', productName: 'Mute On Location', languages: ['en'], updated: '2026-12-09' },
 	{ slug: 'BudgetCard', productName: 'BudgetCard', languages: ['en'], updated: '2026-12-09' },
-	{ slug: 'SaveShelf', productName: 'SaveShelf', languages: ['en'], updated: '2026-12-13' },
+	{ slug: 'SaveShelf', productName: 'SaveShelf', languages: ['en'], updated: '2026-12-20' },
 ];
 
 /**
