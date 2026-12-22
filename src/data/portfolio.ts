@@ -3,6 +3,7 @@ export type ProjectDemoKind =
 	| 'glassicons'
 	| 'budgetcard'
 	| 'saveshelf'
+	| 'pocketmind'
 	| 'muteonlocation'
 	| 'roomplaner'
 	| 'pdfeditor'
@@ -13,6 +14,7 @@ export type ProjectIconGlyph =
 	| 'layers'
 	| 'card'
 	| 'shelf'
+	| 'lock'
 	| 'map-pin'
 	| 'blueprint'
 	| 'file-text'
@@ -195,6 +197,23 @@ export const IOS_PROJECTS: PortfolioProject[] = [
 		appIconDarkSrc: '/app-icons/saveshelf-dark.webp',
 		githubHref: 'https://github.com/holtsdav',
 		appStoreHref: 'https://apps.apple.com',
+	},
+	{
+		slug: 'Pocketmind',
+		href: '/Pocketmind',
+		group: 'iOS',
+		category: 'iOS',
+		title: 'Pocketmind',
+		tagline: 'More Info coming soon',
+		platform: 'iPhone & iPad',
+		stack: ['Soon', 'Soon', 'Soon'],
+		accent: '#16A34A',
+		demoKind: 'pocketmind',
+		iconAccentFrom: '#22C55E',
+		iconAccentTo: '#15803D',
+		iconGlyph: 'lock',
+		appIconSrc: '/app-icons/pocketmind.webp',
+		githubHref: 'https://github.com/holtsdav',
 	},
 ];
 
