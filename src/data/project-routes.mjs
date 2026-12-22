@@ -1,4 +1,4 @@
-/** @typedef {'Glassdays' | 'GlassIcons' | 'BudgetCard' | 'RoomPlaner' | 'PDFEditor' | 'MuteOnLocation' | 'RogueColor' | 'SaveShelf'} CanonicalProjectSlug */
+/** @typedef {'Glassdays' | 'GlassIcons' | 'BudgetCard' | 'RoomPlaner' | 'PDFEditor' | 'MuteOnLocation' | 'RogueColor' | 'SaveShelf' | 'Pocketmind'} CanonicalProjectSlug */
 
 export const CANONICAL_PROJECT_ROUTES = [
 	{
@@ -16,6 +16,10 @@ export const CANONICAL_PROJECT_ROUTES = [
 	{
 		slug: 'SaveShelf',
 		aliases: ['saveshelf', 'save-shelf'],
+	},
+	{
+		slug: 'Pocketmind',
+		aliases: ['pocketmind', 'pocket-mind'],
 	},
 	{
 		slug: 'RoomPlaner',
