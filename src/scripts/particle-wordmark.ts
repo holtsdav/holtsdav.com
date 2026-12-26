@@ -631,7 +631,8 @@ function initParticleWordmark(root: HTMLElement): () => void {
 		const isMobile = width <= 520;
 		gl.uniform2f(uResolution, canvasWidth, canvasHeight);
 		gl.uniform1f(uLayoutWidth, width);
-		gl.uniform1f(uDpr, dpr);
+		// Grow the dots with the wordmark so it stays as dense on large screens.
+		gl.uniform1f(uDpr, dpr * Math.max(1, width / 780));
 		gl.uniform1f(uMorph, easeInOutCubic(morphProgress));
 		gl.uniform1f(uTime, now * 0.001);
 		gl.uniform2f(uPointer, pointerPxX, pointerPxY);

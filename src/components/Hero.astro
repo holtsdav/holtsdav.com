@@ -4,14 +4,14 @@ import ProjectAppIcon from './ProjectAppIcon.astro';
 import { ALL_PROJECTS } from '../data/portfolio';
 
 // Desktop-only scatter around the wordmark. x is measured from the centre, y from the top of the
-// wordmark box; depth scales the pointer parallax, d staggers the fly-in, fx/fy is where it flies in from.
+// wordmark box, both multiplied by --hs (the hero scale, see .hero-section); depth scales the pointer parallax, d staggers the fly-in, fx/fy is where it flies in from.
 const floatSpots: Record<string, string> = {
-	BudgetCard: '--x: max(-540px, -37vw); --y: -10px; --s: 88px; --rot: -8deg; --depth: 1.2; --d: 0.45s; --fx: -120px; --fy: -40px;',
-	GlassIcons: '--x: max(-300px, -21vw); --y: -84px; --s: 60px; --rot: 6deg; --depth: 0.6; --d: 0.6s; --fx: -40px; --fy: -80px;',
-	Glassdays: '--x: max(-430px, -30vw); --y: 250px; --s: 72px; --rot: 5deg; --depth: 0.9; --d: 0.7s; --fx: -100px; --fy: 80px;',
-	SaveShelf: '--x: min(540px, 37vw); --y: -10px; --s: 84px; --rot: 7deg; --depth: 1.2; --d: 0.52s; --fx: 120px; --fy: -40px;',
-	MuteOnLocation: '--x: min(300px, 21vw); --y: -84px; --s: 60px; --rot: -5deg; --depth: 0.6; --d: 0.66s; --fx: 40px; --fy: -80px;',
-	RogueColor: '--x: min(430px, 30vw); --y: 250px; --s: 72px; --rot: -6deg; --depth: 0.9; --d: 0.76s; --fx: 100px; --fy: 80px;',
+	BudgetCard: '--x: max(calc(-540px * var(--hs)), -37vw); --y: calc(-10px * var(--hs)); --s: calc(88px * var(--hs)); --rot: -8deg; --depth: 1.2; --d: 0.45s; --fx: -120px; --fy: -40px;',
+	GlassIcons: '--x: max(calc(-300px * var(--hs)), -21vw); --y: calc(-84px * var(--hs)); --s: calc(60px * var(--hs)); --rot: 6deg; --depth: 0.6; --d: 0.6s; --fx: -40px; --fy: -80px;',
+	Glassdays: '--x: max(calc(-430px * var(--hs)), -30vw); --y: calc(250px * var(--hs)); --s: calc(72px * var(--hs)); --rot: 5deg; --depth: 0.9; --d: 0.7s; --fx: -100px; --fy: 80px;',
+	SaveShelf: '--x: min(calc(540px * var(--hs)), 37vw); --y: calc(-10px * var(--hs)); --s: calc(84px * var(--hs)); --rot: 7deg; --depth: 1.2; --d: 0.52s; --fx: 120px; --fy: -40px;',
+	MuteOnLocation: '--x: min(calc(300px * var(--hs)), 21vw); --y: calc(-84px * var(--hs)); --s: calc(60px * var(--hs)); --rot: -5deg; --depth: 0.6; --d: 0.66s; --fx: 40px; --fy: -80px;',
+	RogueColor: '--x: min(calc(430px * var(--hs)), 30vw); --y: calc(250px * var(--hs)); --s: calc(72px * var(--hs)); --rot: -6deg; --depth: 0.9; --d: 0.76s; --fx: 100px; --fy: 80px;',
 };
 const floatProjects = ALL_PROJECTS.filter((project) => floatSpots[project.slug]);
 ---
@@ -19,7 +19,7 @@ const floatProjects = ALL_PROJECTS.filter((project) => floatSpots[project.slug])
 <section
 	id="top"
 	data-section="top"
-	class="relative flex min-h-[calc(100svh-11rem)] flex-col justify-center overflow-x-clip pt-28 pb-12 sm:min-h-[calc(100svh-10rem)] sm:pt-32 sm:pb-16 xl:pt-40"
+	class="hero-section relative flex min-h-[min(calc(100svh-11rem),var(--hero-max))] flex-col justify-center overflow-x-clip pt-28 pb-12 sm:min-h-[min(calc(100svh-10rem),var(--hero-max))] sm:pt-32 sm:pb-16 xl:pt-40"
 >
 	<!-- Sunlit subtle wash + crisp studio grid -->
 	<div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
@@ -47,14 +47,14 @@ const floatProjects = ALL_PROJECTS.filter((project) => floatSpots[project.slug])
 		</div>
 
 		<!-- Centered Interactive Particle Wordmark + Editorial Tagline -->
-		<div class="relative z-10 mx-auto max-w-3xl text-center">
+		<div class="relative z-10 mx-auto max-w-[calc(48rem*var(--hs))] text-center">
 			<ParticleWordmark />
 
 			<p class="mt-1 text-center text-[var(--ink-primary)]">
-				<span class="block text-xl font-bold tracking-[-0.03em] sm:text-2xl lg:text-[1.75rem]">
+				<span class="block text-xl font-bold tracking-[-0.03em] sm:text-2xl lg:text-[calc(1.75rem*var(--hs))]">
 					Software &amp; iOS apps
 				</span>
-				<span class="font-serif-editorial mt-0.5 block text-2xl font-normal italic tracking-[-0.01em] text-[var(--ink-secondary)] sm:text-3xl lg:text-[2.15rem]">
+				<span class="font-serif-editorial mt-0.5 block text-2xl font-normal italic tracking-[-0.01em] text-[var(--ink-secondary)] sm:text-3xl lg:text-[calc(2.15rem*var(--hs))]">
 					crafted with care.
 				</span>
 			</p>
@@ -63,7 +63,7 @@ const floatProjects = ALL_PROJECTS.filter((project) => floatSpots[project.slug])
 			<div class="mt-8 flex flex-wrap items-center justify-center gap-3.5">
 				<a
 					href="#ios-apps"
-					class="swap-btn inline-flex h-12 items-center rounded-full bg-[var(--ink-primary)] px-7 text-sm font-semibold text-[var(--bg-canvas)] shadow-[0_14px_28px_-10px_rgba(23,23,27,0.3)] transition hover:-translate-y-0.5 dark:shadow-[0_14px_28px_-10px_rgba(0,0,0,0.65)]"
+					class="swap-btn inline-flex h-[calc(3rem*var(--hs))] items-center rounded-full bg-[var(--ink-primary)] px-[calc(1.75rem*var(--hs))] text-[calc(0.875rem*var(--hs))] font-semibold text-[var(--bg-canvas)] shadow-[0_14px_28px_-10px_rgba(23,23,27,0.3)] transition hover:-translate-y-0.5 dark:shadow-[0_14px_28px_-10px_rgba(0,0,0,0.65)]"
 				>
 					<span class="swap-track">
 						<span class="swap-a">View work</span>
@@ -73,7 +73,7 @@ const floatProjects = ALL_PROJECTS.filter((project) => floatSpots[project.slug])
 
 				<a
 					href="/about"
-					class="swap-btn inline-flex h-12 items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] px-7 text-sm font-semibold text-[var(--ink-primary)] shadow-xs transition hover:-translate-y-0.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.06]"
+					class="swap-btn inline-flex h-[calc(3rem*var(--hs))] items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] px-[calc(1.75rem*var(--hs))] text-[calc(0.875rem*var(--hs))] font-semibold text-[var(--ink-primary)] shadow-xs transition hover:-translate-y-0.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.06]"
 				>
 					<span class="swap-track">
 						<span class="swap-a">About me</span>
