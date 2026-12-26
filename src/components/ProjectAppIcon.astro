@@ -26,10 +26,15 @@ const placeholderShadowClass =
 ---
 
 {project.appIconSrc && project.appIconDarkSrc ? (
-	<span class:list={['relative block shrink-0', boxClass, className]}>
+	<span
+		role="img"
+		aria-label={`${project.title} icon`}
+		class:list={['relative block shrink-0', boxClass, className]}
+	>
 		<img
 			src={project.appIconSrc}
-			alt={`${project.title} icon`}
+			alt=""
+			aria-hidden="true"
 			width={px}
 			height={px}
 			loading={loading}
