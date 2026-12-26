@@ -570,6 +570,8 @@ function initHoverVideos(): void {
 	let lastScrollY = window.scrollY;
 	let lastScrollAt = performance.now();
 	let scrollSpeed = 0;
+	// False from the first tick after a pause until a second one allows measuring the speed.
+	let speedKnown = true;
 
 	// Velocity threshold (~1500 px/s) above which we hold off changing open/close targets
 	// mid-fling, avoiding premature transitions and whiplash when flinging past or reversing.
@@ -597,6 +599,7 @@ function initHoverVideos(): void {
 		scrollIdleTimer = window.setTimeout(() => {
 			scrollIdleTimer = 0;
 			scrollSpeed = 0;
+			speedKnown = true;
 			runTouchEvaluation(false, true);
 		}, 110);
 	};
@@ -614,9 +617,11 @@ function initHoverVideos(): void {
 			// First tick after an idle pause: seed position/timestamp before measuring velocity
 			// so Frame 1 of a fast fling from rest is not treated as a slow scroll.
 			scrollSpeed = 0;
+			speedKnown = false;
 			return;
 		}
 		if (dt > 4) {
+			speedKnown = true;
 			const instantSpeed = dy / dt;
 			// Capture first-frame fling speed immediately; rise quickly, decay gently so a
 			// single-frame direction-reversal apex (dy ≈ 0) does not falsely drop below threshold.
@@ -630,6 +635,13 @@ function initHoverVideos(): void {
 		}
 
 		runTouchEvaluation(scrollSpeed > FAST_SCROLL_PX_PER_MS, false);
+	};
+
+	// Includes movement since the last sampled tick, so a flick that has just begun counts.
+	const isScrollSlow = () => {
+		if (!speedKnown || scrollSpeed > SLOW_SCROLL_PX_PER_MS) return false;
+		const elapsed = Math.max(16, performance.now() - lastScrollAt);
+		return Math.abs(window.scrollY - lastScrollY) / elapsed <= SLOW_SCROLL_PX_PER_MS;
 	};
 
 	const onScroll = () => {
@@ -693,8 +705,10 @@ function initHoverVideos(): void {
 	// Pointer devices: the first card opens and closes by itself once per visit to show what hovering
 	// does. Any real hover or focus before that cancels it.
 	let discovered = false;
+	let endDemo: (() => void) | null = null;
 	const markDiscovered = () => {
 		discovered = true;
+		endDemo?.();
 		document.documentElement.classList.add('previews-discovered');
 	};
 
@@ -749,6 +763,8 @@ function initHoverVideos(): void {
 				const showPoster = activeLayer === 'poster';
 				poster.style.opacity = showPoster ? '1' : '0';
 				canvas.style.opacity = showPoster ? '0' : '1';
+				fwd.style.opacity = '0';
+				rev.style.opacity = '0';
 				return;
 			}
 			(['poster', 'fwd', 'rev'] as const).forEach((layer) => {
@@ -894,6 +910,14 @@ function initHoverVideos(): void {
 			reconcile();
 		};
 
+		// Stack a clip invisibly under the current picture. iOS WebKit only attaches a layer and decodes
+		// alpha above opacity 0, and a parked clip must keep its layer to show its first frame at once.
+		// Clips drawn into the canvas need no layer of their own.
+		const tuckBehind = (video: HTMLVideoElement) => {
+			video.style.zIndex = '10';
+			video.style.opacity = ctx ? '0' : '0.001';
+		};
+
 		const rewind = (video: HTMLVideoElement): Promise<void> => {
 			if (video.currentTime < 0.001 && !video.seeking) return Promise.resolve();
 			return new Promise((resolve) => {
@@ -913,10 +937,8 @@ function initHoverVideos(): void {
 		// while its decoder is still spinning up loses its first frames, which hold most of the motion.
 		const prime = async (video: VideoWithVFC, isCurrent: () => boolean): Promise<boolean> => {
 			if (!primed.has(video)) {
-				ensureLoaded();
-				// Opacity must stay above 0 for iOS WebKit to attach a layer and decode alpha.
-				video.style.zIndex = '10';
-				video.style.opacity = '0.001';
+				loadClip(video);
+				tuckBehind(video);
 				if (!(await playFromStart(video, isCurrent, 1))) return false;
 				primed.add(video);
 			}
@@ -931,8 +953,13 @@ function initHoverVideos(): void {
 			if (!video || priming || primed.has(video) || saveData || !isNearViewport) return;
 			priming = true;
 			const myGen = gen;
-			await prime(video, () => myGen === gen && isNearViewport);
+			const ok = await prime(video, () => myGen === gen && isNearViewport);
 			priming = false;
+			// Leave the clip alone if a newer transition has taken it over.
+			if (!ok && myGen === gen) {
+				video.pause();
+				video.style.opacity = '0';
+			}
 		};
 
 		const startOpen = async () => {
@@ -942,8 +969,7 @@ function initHoverVideos(): void {
 
 			settleLayers();
 			rev.pause();
-			fwd.style.zIndex = '10';
-			fwd.style.opacity = '0.001';
+			tuckBehind(fwd);
 
 			const ok = await prime(fwd, isCurrent);
 			if (!isCurrent()) return;
@@ -956,6 +982,7 @@ function initHoverVideos(): void {
 
 			// The first frame looks like the poster, so the swap is invisible; playback starts after it.
 			phase = 'opening';
+			loadClip(rev);
 			if (!(await revealLayer('fwd', isCurrent))) return;
 			if (!(await safePlay(fwd)) && isCurrent()) resetToPoster();
 		};
@@ -967,8 +994,7 @@ function initHoverVideos(): void {
 
 			settleLayers();
 			fwd.pause();
-			rev.style.zIndex = '10';
-			rev.style.opacity = '0.001';
+			tuckBehind(rev);
 
 			const ok = await prime(rev, isCurrent);
 			if (!isCurrent()) return;
@@ -1121,6 +1147,12 @@ function initHoverVideos(): void {
 			});
 		}
 
+		const isInOpenZone = () => {
+			const { top, height } = container.getBoundingClientRect();
+			const ratio = (top + height / 2) / window.innerHeight;
+			return height > 0 && ratio >= OPEN_MIN_RATIO && ratio <= OPEN_MAX_RATIO;
+		};
+
 		const controller: TouchController = {
 			evaluate: (vh, isFastScroll, isIdle) => {
 				if (scrollSpeed > SLOW_SCROLL_PX_PER_MS) cancelDwell();
@@ -1130,16 +1162,17 @@ function initHoverVideos(): void {
 				if (rect.height <= 0) return;
 
 				const centerY = rect.top + rect.height / 2;
-				const inOpenZone = centerY >= vh * OPEN_MIN_RATIO && centerY <= vh * OPEN_MAX_RATIO;
 				const inCloseZone =
 					centerY >= vh * CLOSE_MIN_RATIO && centerY <= vh * CLOSE_MAX_RATIO;
 
 				if (!isScrollOpen) {
-					if (!inOpenZone) {
+					if (!isInOpenZone()) {
 						cancelDwell();
 					} else if (!dwellTimer && scrollSpeed <= SLOW_SCROLL_PX_PER_MS) {
 						dwellTimer = window.setTimeout(() => {
 							dwellTimer = 0;
+							// If this no longer holds, the next scroll tick or idle check starts over.
+							if (document.hidden || !isScrollSlow() || !isInOpenZone()) return;
 							isScrollOpen = true;
 							updateDesired();
 						}, OPEN_DWELL_MS);
@@ -1185,26 +1218,39 @@ function initHoverVideos(): void {
 
 		if (index === 0 && canHover && !saveData && 'IntersectionObserver' in window) {
 			let demoTimer = 0;
+			const isFullyVisible = () => {
+				const { top, bottom } = container.getBoundingClientRect();
+				return !document.hidden && top >= 0 && bottom <= window.innerHeight;
+			};
+			const runDemo = () => {
+				if (discovered) return;
+				if (!isFullyVisible()) {
+					// Hidden tab: try again later. Scrolled away: the observer rearms on return.
+					if (document.hidden) demoTimer = window.setTimeout(runDemo, 1000);
+					return;
+				}
+				demoObserver.disconnect();
+				isDemoOpen = true;
+				updateDesired();
+				// Also called by the first real hover or focus, which then decides alone.
+				endDemo = () => {
+					endDemo = null;
+					window.clearTimeout(demoTimer);
+					isDemoOpen = false;
+					updateDesired();
+				};
+				demoTimer = window.setTimeout(endDemo, 2600);
+			};
 			const demoObserver = new IntersectionObserver(
 				([entry]) => {
 					window.clearTimeout(demoTimer);
 					if (discovered) {
 						demoObserver.disconnect();
-						return;
+					} else if (entry.intersectionRatio >= 0.99) {
+						demoTimer = window.setTimeout(runDemo, 1000);
 					}
-					if (!entry.isIntersecting) return;
-					demoTimer = window.setTimeout(() => {
-						demoObserver.disconnect();
-						if (discovered) return;
-						isDemoOpen = true;
-						updateDesired();
-						window.setTimeout(() => {
-							isDemoOpen = false;
-							updateDesired();
-						}, 2600);
-					}, 1000);
 				},
-				{ threshold: 1 },
+				{ threshold: [0, 0.99] },
 			);
 			demoObserver.observe(container);
 		}
