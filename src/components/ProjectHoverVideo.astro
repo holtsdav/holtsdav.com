@@ -17,20 +17,48 @@ const { video, class: className } = Astro.props;
 	]}
 >
 	<div class="relative isolate h-full w-full">
-		<img
-			data-hover-video-poster
-			src={video.posterSrc}
-			alt={video.alt}
-			width={video.width}
-			height={video.height}
-			loading="lazy"
-			decoding="async"
-			class="pointer-events-none absolute inset-0 z-20 h-full w-full object-contain opacity-100"
-		/>
+		{video.dark ? (
+			<div
+				data-hover-video-poster
+				class="pointer-events-none absolute inset-0 z-20 h-full w-full opacity-100"
+			>
+				<img
+					src={video.posterSrc}
+					alt={video.alt}
+					width={video.width}
+					height={video.height}
+					loading="lazy"
+					decoding="async"
+					class="visible dark:invisible absolute inset-0 h-full w-full object-contain"
+				/>
+				<img
+					src={video.dark.posterSrc}
+					alt={video.alt}
+					width={video.width}
+					height={video.height}
+					loading="lazy"
+					decoding="async"
+					class="invisible dark:visible absolute inset-0 h-full w-full object-contain"
+				/>
+			</div>
+		) : (
+			<img
+				data-hover-video-poster
+				src={video.posterSrc}
+				alt={video.alt}
+				width={video.width}
+				height={video.height}
+				loading="lazy"
+				decoding="async"
+				class="pointer-events-none absolute inset-0 z-20 h-full w-full object-contain opacity-100"
+			/>
+		)}
 		<video
 			data-hover-video-fwd
 			data-src-webm={video.forwardWebmSrc}
 			data-src-mov={video.forwardMovSrc}
+			data-src-webm-dark={video.dark?.forwardWebmSrc}
+			data-src-mov-dark={video.dark?.forwardMovSrc}
 			width={video.width}
 			height={video.height}
 			preload="none"
@@ -46,6 +74,8 @@ const { video, class: className } = Astro.props;
 			data-hover-video-rev
 			data-src-webm={video.reverseWebmSrc}
 			data-src-mov={video.reverseMovSrc}
+			data-src-webm-dark={video.dark?.reverseWebmSrc}
+			data-src-mov-dark={video.dark?.reverseMovSrc}
 			width={video.width}
 			height={video.height}
 			preload="none"

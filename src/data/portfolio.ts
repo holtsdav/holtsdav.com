@@ -20,12 +20,17 @@ export type ProjectIconGlyph =
 	| 'file-text'
 	| 'palette';
 
-export interface ProjectHoverVideoConfig {
+export interface ProjectHoverVideoSources {
 	posterSrc: string;
 	forwardWebmSrc: string;
 	reverseWebmSrc: string;
 	forwardMovSrc: string;
 	reverseMovSrc: string;
+}
+
+export interface ProjectHoverVideoConfig extends ProjectHoverVideoSources {
+	/** Dark mode variant; must share the default clips' framing and timing. */
+	dark?: ProjectHoverVideoSources;
 	width: number;
 	height: number;
 	alt: string;
@@ -209,6 +214,23 @@ export const IOS_PROJECTS: PortfolioProject[] = [
 		stack: ['Soon', 'Soon', 'Soon'],
 		accent: '#16A34A',
 		demoKind: 'pocketmind',
+		hoverVideo: {
+			posterSrc: '/videos/pocketmind-light-poster.webp',
+			forwardWebmSrc: '/videos/pocketmind-light-forward.webm',
+			reverseWebmSrc: '/videos/pocketmind-light-reverse.webm',
+			forwardMovSrc: '/videos/pocketmind-light-forward.mov',
+			reverseMovSrc: '/videos/pocketmind-light-reverse.mov',
+			dark: {
+				posterSrc: '/videos/pocketmind-dark-poster.webp',
+				forwardWebmSrc: '/videos/pocketmind-dark-forward.webm',
+				reverseWebmSrc: '/videos/pocketmind-dark-reverse.webm',
+				forwardMovSrc: '/videos/pocketmind-dark-forward.mov',
+				reverseMovSrc: '/videos/pocketmind-dark-reverse.mov',
+			},
+			width: 720,
+			height: 540,
+			alt: 'Pocketmind wall and settings screens preview',
+		},
 		iconAccentFrom: '#22C55E',
 		iconAccentTo: '#15803D',
 		iconGlyph: 'lock',
