@@ -106,6 +106,18 @@ export const SITE_INFO = {
 	],
 };
 
+/** Light and dark icon-bloom clips; every app's set shares the same framing and timing. */
+function iconBloomVideo(slug: string, alt: string): ProjectHoverVideoConfig {
+	const sources = (theme: 'light' | 'dark'): ProjectHoverVideoSources => ({
+		posterSrc: `/videos/${slug}-${theme}-poster.webp`,
+		forwardWebmSrc: `/videos/${slug}-${theme}-forward.webm`,
+		reverseWebmSrc: `/videos/${slug}-${theme}-reverse.webm`,
+		forwardMovSrc: `/videos/${slug}-${theme}-forward.mov`,
+		reverseMovSrc: `/videos/${slug}-${theme}-reverse.mov`,
+	});
+	return { ...sources('light'), dark: sources('dark'), width: 720, height: 540, alt };
+}
+
 export const IOS_PROJECTS: PortfolioProject[] = [
 	{
 		slug: 'Glassdays',
@@ -118,16 +130,7 @@ export const IOS_PROJECTS: PortfolioProject[] = [
 		stack: ['Soon', 'Soon', 'Soon'],
 		accent: '#7C3AED',
 		demoKind: 'glassdays',
-		hoverVideo: {
-			posterSrc: '/videos/glassdays-poster.webp',
-			forwardWebmSrc: '/videos/glassdays-forward.webm',
-			reverseWebmSrc: '/videos/glassdays-reverse.webm',
-			forwardMovSrc: '/videos/glassdays-forward.mov',
-			reverseMovSrc: '/videos/glassdays-reverse.mov',
-			width: 720,
-			height: 540,
-			alt: 'Glassdays countdown screens preview',
-		},
+		hoverVideo: iconBloomVideo('glassdays', 'Glassdays countdown screens preview'),
 		iconAccentFrom: '#7C3AED',
 		iconAccentTo: '#EC4899',
 		iconGlyph: 'hourglass',
@@ -147,6 +150,7 @@ export const IOS_PROJECTS: PortfolioProject[] = [
 		stack: ['Soon', 'Soon', 'Soon'],
 		accent: '#0EA5E9',
 		demoKind: 'glassicons',
+		hoverVideo: iconBloomVideo('glassicons', 'Glass Icons setup and icon studio screens preview'),
 		iconAccentFrom: '#38BDF8',
 		iconAccentTo: '#2563EB',
 		iconGlyph: 'layers',
@@ -166,6 +170,7 @@ export const IOS_PROJECTS: PortfolioProject[] = [
 		stack: ['Soon', 'Soon', 'Soon'],
 		accent: '#10B981',
 		demoKind: 'budgetcard',
+		hoverVideo: iconBloomVideo('budgetcard', 'BudgetCard budget and wishlist screens preview'),
 		iconAccentFrom: '#10B981',
 		iconAccentTo: '#0D9488',
 		iconGlyph: 'card',
@@ -185,16 +190,7 @@ export const IOS_PROJECTS: PortfolioProject[] = [
 		stack: ['Soon', 'Soon', 'Soon'],
 		accent: '#6366F1',
 		demoKind: 'saveshelf',
-		hoverVideo: {
-			posterSrc: '/videos/saveshelf-poster.webp',
-			forwardWebmSrc: '/videos/saveshelf-forward.webm',
-			reverseWebmSrc: '/videos/saveshelf-reverse.webm',
-			forwardMovSrc: '/videos/saveshelf-forward.mov',
-			reverseMovSrc: '/videos/saveshelf-reverse.mov',
-			width: 720,
-			height: 540,
-			alt: 'SaveShelf game library screens preview',
-		},
+		hoverVideo: iconBloomVideo('saveshelf', 'SaveShelf game library and Hades detail screens preview'),
 		iconAccentFrom: '#818CF8',
 		iconAccentTo: '#4F46E5',
 		iconGlyph: 'shelf',
@@ -214,23 +210,7 @@ export const IOS_PROJECTS: PortfolioProject[] = [
 		stack: ['Soon', 'Soon', 'Soon'],
 		accent: '#16A34A',
 		demoKind: 'pocketmind',
-		hoverVideo: {
-			posterSrc: '/videos/pocketmind-light-poster.webp',
-			forwardWebmSrc: '/videos/pocketmind-light-forward.webm',
-			reverseWebmSrc: '/videos/pocketmind-light-reverse.webm',
-			forwardMovSrc: '/videos/pocketmind-light-forward.mov',
-			reverseMovSrc: '/videos/pocketmind-light-reverse.mov',
-			dark: {
-				posterSrc: '/videos/pocketmind-dark-poster.webp',
-				forwardWebmSrc: '/videos/pocketmind-dark-forward.webm',
-				reverseWebmSrc: '/videos/pocketmind-dark-reverse.webm',
-				forwardMovSrc: '/videos/pocketmind-dark-forward.mov',
-				reverseMovSrc: '/videos/pocketmind-dark-reverse.mov',
-			},
-			width: 720,
-			height: 540,
-			alt: 'Pocketmind wall and settings screens preview',
-		},
+		hoverVideo: iconBloomVideo('pocketmind', 'Pocketmind wall and settings screens preview'),
 		iconAccentFrom: '#22C55E',
 		iconAccentTo: '#15803D',
 		iconGlyph: 'lock',

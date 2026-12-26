@@ -406,7 +406,10 @@ function initHoverVideos(): void {
 	const containers = document.querySelectorAll<HTMLElement>('[data-hover-video]');
 	if (containers.length === 0) return;
 
-	const useHevcAlpha = /^((?!chrome|android|crios|fxios|edgios).)*safari/i.test(navigator.userAgent);
+	// WebKit needs HEVC for transparency, and every iOS browser runs on WebKit, not just Safari.
+	const useHevcAlpha =
+		/iphone|ipad|ipod|crios|fxios|edgios/i.test(navigator.userAgent) ||
+		/^((?!chrome|android).)*safari/i.test(navigator.userAgent);
 	const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 	const saveData = Boolean(
 		(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData,
@@ -690,7 +693,6 @@ function initHoverVideos(): void {
 		if (!poster || !fwd || !rev) return;
 
 		const trigger = (container.closest('article') as HTMLElement | null) ?? container;
-		let loaded = false;
 		let activeLayer: LayerName = 'poster';
 		let phase: Phase = 'closed';
 		let fwdWarmed = false;
@@ -806,21 +808,25 @@ function initHoverVideos(): void {
 			return (isDarkTheme() && dark) || light;
 		};
 
+		const loadClip = (video: HTMLVideoElement) => {
+			const src = pickSource(video);
+			if (!src || video.hasAttribute('src')) return;
+			video.preload = 'auto';
+			video.src = src;
+			video.load();
+		};
+
 		const ensureLoaded = () => {
-			if (loaded) return;
-			loaded = true;
-			const fwdSrc = pickSource(fwd);
-			const revSrc = pickSource(rev);
-			if (fwdSrc) {
-				fwd.preload = 'auto';
-				fwd.src = fwdSrc;
-				fwd.load();
-			}
-			if (revSrc) {
-				rev.preload = 'auto';
-				rev.src = revSrc;
-				rev.load();
-			}
+			loadClip(fwd);
+			loadClip(rev);
+		};
+
+		// With a pointer, most cards are scrolled past without opening, so the reverse clip waits
+		// until opening starts; the forward clip's full playback leaves it time to load.
+		const preloadNearViewport = () => {
+			if (saveData) return;
+			if (canHover) loadClip(fwd);
+			else ensureLoaded();
 		};
 
 		const resetToPoster = () => {
@@ -846,9 +852,8 @@ function initHoverVideos(): void {
 		// CSS swaps the poster with the theme; the clips follow by restarting from that poster with
 		// the other theme's sources, replaying the open animation if the card is still active.
 		const onThemeChange = () => {
-			if (!loaded) return;
+			if (!fwd.hasAttribute('src')) return;
 			resetToPoster();
-			loaded = false;
 			fwdWarmed = false;
 			revWarmed = false;
 			// Drop the old theme's clips, cancelling any download still in progress.
@@ -858,7 +863,7 @@ function initHoverVideos(): void {
 				video.load();
 			});
 			// Off-screen cards and Save-Data visitors fetch the new clips only when next needed.
-			if (isNearViewport && !saveData) ensureLoaded();
+			if (isNearViewport) preloadNearViewport();
 			reconcile();
 		};
 
@@ -1103,7 +1108,7 @@ function initHoverVideos(): void {
 			onViewportChange: (near) => {
 				isNearViewport = near;
 				if (near) {
-					if (!saveData) ensureLoaded();
+					preloadNearViewport();
 					if (autoplayOnScroll) {
 						nearControllers.add(controller);
 						syncScrollListeners();
