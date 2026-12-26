@@ -212,7 +212,8 @@ export const IOS_PROJECTS: PortfolioProject[] = [
 		iconAccentFrom: '#22C55E',
 		iconAccentTo: '#15803D',
 		iconGlyph: 'lock',
-		appIconSrc: '/app-icons/pocketmind.webp',
+		appIconSrc: '/app-icons/pocketmind-light.webp',
+		appIconDarkSrc: '/app-icons/pocketmind-dark.webp',
 		githubHref: 'https://github.com/holtsdav',
 	},
 ];
