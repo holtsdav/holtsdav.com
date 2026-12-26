@@ -680,8 +680,11 @@ function initHoverVideos(): void {
 				)
 			: null;
 
+	const isDarkTheme = () => document.documentElement.classList.contains('dark');
+	const themeChangeHandlers: (() => void)[] = [];
+
 	containers.forEach((container) => {
-		const poster = container.querySelector<HTMLImageElement>('[data-hover-video-poster]');
+		const poster = container.querySelector<HTMLElement>('[data-hover-video-poster]');
 		const fwd = container.querySelector<VideoWithVFC>('[data-hover-video-fwd]');
 		const rev = container.querySelector<VideoWithVFC>('[data-hover-video-rev]');
 		if (!poster || !fwd || !rev) return;
@@ -796,11 +799,17 @@ function initHoverVideos(): void {
 			return true;
 		};
 
+		const pickSource = ({ dataset }: HTMLVideoElement): string | undefined => {
+			const light = useHevcAlpha ? dataset.srcMov : dataset.srcWebm;
+			const dark = useHevcAlpha ? dataset.srcMovDark : dataset.srcWebmDark;
+			return (isDarkTheme() && dark) || light;
+		};
+
 		const ensureLoaded = () => {
 			if (loaded) return;
 			loaded = true;
-			const fwdSrc = useHevcAlpha ? fwd.dataset.srcMov : fwd.dataset.srcWebm;
-			const revSrc = useHevcAlpha ? rev.dataset.srcMov : rev.dataset.srcWebm;
+			const fwdSrc = pickSource(fwd);
+			const revSrc = pickSource(rev);
 			if (fwdSrc) {
 				fwd.preload = 'auto';
 				fwd.src = fwdSrc;
@@ -813,13 +822,8 @@ function initHoverVideos(): void {
 			}
 		};
 
-		// Silently reset only when the card is well off-screen (outside the 240px observer margin).
-		const resetOffscreen = () => {
+		const resetToPoster = () => {
 			gen++;
-			isHovered = false;
-			isFocused = false;
-			isScrollOpen = false;
-			desiredOpen = false;
 			phase = 'closed';
 			fwd.pause();
 			rev.pause();
@@ -827,6 +831,27 @@ function initHoverVideos(): void {
 			settleLayers();
 			if (hasMetadata(fwd)) fwd.currentTime = 0;
 			if (hasMetadata(rev)) rev.currentTime = 0;
+		};
+
+		// Silently reset only when the card is well off-screen (outside the 240px observer margin).
+		const resetOffscreen = () => {
+			isHovered = false;
+			isFocused = false;
+			isScrollOpen = false;
+			desiredOpen = false;
+			resetToPoster();
+		};
+
+		// CSS swaps the poster with the theme; the clips follow by restarting from that poster with
+		// the other theme's sources, replaying the open animation if the card is still active.
+		const onThemeChange = () => {
+			if (!loaded) return;
+			resetToPoster();
+			loaded = false;
+			fwdWarmed = false;
+			revWarmed = false;
+			ensureLoaded();
+			reconcile();
 		};
 
 		// Once forward finishes and rests on its open frame, quietly prime the reverse clip
@@ -1010,6 +1035,8 @@ function initHoverVideos(): void {
 			reconcile();
 		};
 
+		if (fwd.dataset.srcWebmDark) themeChangeHandlers.push(onThemeChange);
+
 		fwd.addEventListener('ended', onForwardEnded);
 		rev.addEventListener('ended', onReverseEnded);
 
@@ -1091,6 +1118,16 @@ function initHoverVideos(): void {
 		videoHost.__onNearViewport = controller.onViewportChange;
 		viewportObserver?.observe(container);
 	});
+
+	if (themeChangeHandlers.length > 0) {
+		let wasDark = isDarkTheme();
+		new MutationObserver(() => {
+			const isDark = isDarkTheme();
+			if (isDark === wasDark) return;
+			wasDark = isDark;
+			themeChangeHandlers.forEach((handler) => handler());
+		}).observe(document.documentElement, { attributeFilter: ['class'] });
+	}
 }
 
 function initScrollReveals(): void {
