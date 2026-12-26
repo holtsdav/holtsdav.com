@@ -699,6 +699,7 @@ function initHoverVideos(): void {
 		let isHovered = false;
 		let isFocused = false;
 		let isScrollOpen = false;
+		let isNearViewport = false;
 		let desiredOpen = false;
 		let gen = 0;
 
@@ -850,7 +851,8 @@ function initHoverVideos(): void {
 			loaded = false;
 			fwdWarmed = false;
 			revWarmed = false;
-			ensureLoaded();
+			// Off-screen cards and Save-Data visitors fetch the new clips only when next needed.
+			if (isNearViewport && !saveData) ensureLoaded();
 			reconcile();
 		};
 
@@ -1093,6 +1095,7 @@ function initHoverVideos(): void {
 				}
 			},
 			onViewportChange: (near) => {
+				isNearViewport = near;
 				if (near) {
 					if (!saveData) ensureLoaded();
 					if (autoplayOnScroll) {
