@@ -851,6 +851,12 @@ function initHoverVideos(): void {
 			loaded = false;
 			fwdWarmed = false;
 			revWarmed = false;
+			// Drop the old theme's clips, cancelling any download still in progress.
+			[fwd, rev].forEach((video) => {
+				video.preload = 'none';
+				video.removeAttribute('src');
+				video.load();
+			});
 			// Off-screen cards and Save-Data visitors fetch the new clips only when next needed.
 			if (isNearViewport && !saveData) ensureLoaded();
 			reconcile();
