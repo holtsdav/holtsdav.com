@@ -190,6 +190,41 @@
 	animation: hf-sonar 2.4s cubic-bezier(0, 0, 0.58, 1) infinite;
 }
 
+/* Hero size: --hs scales the wordmark, tagline, buttons and floating icons together on roomy screens;
+   --hero-max caps the section height so tall windows do not leave it mostly empty. */
+.hero-section {
+	--hs: 1;
+	--hero-max: max(44rem, 68svh);
+}
+
+@media (min-width: 1280px) {
+	.hero-section {
+		--hs: 1.12;
+		--hero-max: max(48rem, 68svh);
+	}
+}
+
+@media (min-width: 1440px) and (min-height: 1000px) {
+	.hero-section {
+		--hs: 1.25;
+		--hero-max: max(56rem, 68svh);
+	}
+}
+
+@media (min-width: 1680px) and (min-height: 1200px) {
+	.hero-section {
+		--hs: 1.35;
+		--hero-max: max(64rem, 68svh);
+	}
+}
+
+@media (min-width: 2200px) and (min-height: 1200px) {
+	.hero-section {
+		--hs: 1.4;
+		--hero-max: max(68rem, 68svh);
+	}
+}
+
 /* Desktop hero: project icons scattered around the wordmark (each sets --x/--y/--s/--rot/--depth/--d).
    The layer's --px/--py follow the pointer by a few px; --depth scales that per icon for a gentle parallax. */
 .hero-float {
@@ -230,6 +265,41 @@
 	100% {
 		opacity: 1;
 		transform: translate(0, 0) rotate(var(--rot)) scale(1);
+	}
+}
+
+/* iOS cards: a pulse hinting that the preview reacts to the pointer. Touch screens play it on scroll instead,
+   and reduced motion has no preview, so neither shows it. */
+.preview-ring {
+	display: none;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+	/* Sits behind the poster, so it appears to ripple out from under the app icon (59px in a 216px-high frame). */
+	.js-ready .preview-ring {
+		display: block;
+		animation: preview-ring 3.2s ease-out infinite;
+	}
+
+	/* Once someone has opened a preview the pulse has done its job. */
+	.previews-discovered .preview-ring,
+	[data-preview-open] .preview-ring {
+		display: none;
+	}
+}
+
+@keyframes preview-ring {
+	0% {
+		opacity: 0;
+		transform: translate(-50%, -50%) scale(0.95);
+	}
+	12% {
+		opacity: 0.45;
+	}
+	60%,
+	100% {
+		opacity: 0;
+		transform: translate(-50%, -50%) scale(1.9);
 	}
 }
 

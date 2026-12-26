@@ -17,6 +17,10 @@ const { video, class: className } = Astro.props;
 	]}
 >
 	<div class="relative isolate h-full w-full">
+		<span
+			class="preview-ring pointer-events-none absolute top-1/2 left-1/2 z-0 h-[59px] w-[59px] rounded-[17px] border-2 border-[var(--ink-muted)] opacity-0"
+			aria-hidden="true"
+		></span>
 		{video.dark ? (
 			<div
 				data-hover-video-poster
@@ -87,5 +91,13 @@ const { video, class: className } = Astro.props;
 			aria-hidden="true"
 			class="pointer-events-none absolute inset-0 z-10 h-full w-full bg-transparent object-contain opacity-0 [transform:translate3d(0,0,0)] [backface-visibility:hidden]"
 		></video>
+		<!-- Outside Safari the clips are drawn here, so the visible picture is always exactly one frame. -->
+		<canvas
+			data-hover-video-canvas
+			width={video.width}
+			height={video.height}
+			aria-hidden="true"
+			class="pointer-events-none absolute inset-0 z-20 h-full w-full object-contain opacity-0"
+		></canvas>
 	</div>
 </div>

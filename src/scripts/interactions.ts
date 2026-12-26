@@ -570,6 +570,8 @@ function initHoverVideos(): void {
 	let lastScrollY = window.scrollY;
 	let lastScrollAt = performance.now();
 	let scrollSpeed = 0;
+	// False from the first tick after a pause until a second one allows measuring the speed.
+	let speedKnown = true;
 
 	// Velocity threshold (~1500 px/s) above which we hold off changing open/close targets
 	// mid-fling, avoiding premature transitions and whiplash when flinging past or reversing.
@@ -580,6 +582,10 @@ function initHoverVideos(): void {
 	const OPEN_MAX_RATIO = 0.74;
 	const CLOSE_MIN_RATIO = 0.16;
 	const CLOSE_MAX_RATIO = 0.84;
+	// A card opens once it has been in the open zone this long at reading speed (up to ~1000 px/s),
+	// so previews play while scrolling slowly but not when flicking past.
+	const OPEN_DWELL_MS = 120;
+	const SLOW_SCROLL_PX_PER_MS = 1;
 
 	const runTouchEvaluation = (isFastScroll: boolean, isIdle: boolean) => {
 		if (nearControllers.size === 0 || document.hidden) return;
@@ -593,6 +599,7 @@ function initHoverVideos(): void {
 		scrollIdleTimer = window.setTimeout(() => {
 			scrollIdleTimer = 0;
 			scrollSpeed = 0;
+			speedKnown = true;
 			runTouchEvaluation(false, true);
 		}, 110);
 	};
@@ -610,9 +617,11 @@ function initHoverVideos(): void {
 			// First tick after an idle pause: seed position/timestamp before measuring velocity
 			// so Frame 1 of a fast fling from rest is not treated as a slow scroll.
 			scrollSpeed = 0;
+			speedKnown = false;
 			return;
 		}
 		if (dt > 4) {
+			speedKnown = true;
 			const instantSpeed = dy / dt;
 			// Capture first-frame fling speed immediately; rise quickly, decay gently so a
 			// single-frame direction-reversal apex (dy ≈ 0) does not falsely drop below threshold.
@@ -626,6 +635,13 @@ function initHoverVideos(): void {
 		}
 
 		runTouchEvaluation(scrollSpeed > FAST_SCROLL_PX_PER_MS, false);
+	};
+
+	// Includes movement since the last sampled tick, so a flick that has just begun counts.
+	const isScrollSlow = () => {
+		if (!speedKnown || scrollSpeed > SLOW_SCROLL_PX_PER_MS) return false;
+		const elapsed = Math.max(16, performance.now() - lastScrollAt);
+		return Math.abs(window.scrollY - lastScrollY) / elapsed <= SLOW_SCROLL_PX_PER_MS;
 	};
 
 	const onScroll = () => {
@@ -686,21 +702,39 @@ function initHoverVideos(): void {
 	const isDarkTheme = () => document.documentElement.classList.contains('dark');
 	const themeChangeHandlers: (() => void)[] = [];
 
-	containers.forEach((container) => {
+	// Pointer devices: the first card opens and closes by itself once per visit to show what hovering
+	// does. Any real hover or focus before that cancels it.
+	let discovered = false;
+	let endDemo: (() => void) | null = null;
+	const markDiscovered = () => {
+		discovered = true;
+		endDemo?.();
+		document.documentElement.classList.add('previews-discovered');
+	};
+
+	containers.forEach((container, index) => {
 		const poster = container.querySelector<HTMLElement>('[data-hover-video-poster]');
 		const fwd = container.querySelector<VideoWithVFC>('[data-hover-video-fwd]');
 		const rev = container.querySelector<VideoWithVFC>('[data-hover-video-rev]');
 		if (!poster || !fwd || !rev) return;
+		// The clips are translucent, so two stacked layers double every shadow and glow, and a video
+		// can paint a new frame before its hiding takes effect. Drawing the clips into one canvas
+		// rules out both. WebKit's drawImage darkens HEVC alpha, so there the videos stay visible.
+		const canvas = container.querySelector<HTMLCanvasElement>('[data-hover-video-canvas]');
+		const ctx = useHevcAlpha ? null : (canvas?.getContext('2d') ?? null);
+		let drawRaf = 0;
 
 		const trigger = (container.closest('article') as HTMLElement | null) ?? container;
 		let activeLayer: LayerName = 'poster';
 		let phase: Phase = 'closed';
-		let fwdWarmed = false;
-		let revWarmed = false;
-		let revPriming = false;
+		// Clips that have decoded once and can be shown on their first frame right away.
+		const primed = new Set<HTMLVideoElement>();
+		let priming = false;
 		let isHovered = false;
 		let isFocused = false;
 		let isScrollOpen = false;
+		let isDemoOpen = false;
+		let dwellTimer = 0;
 		let isNearViewport = false;
 		let desiredOpen = false;
 		let gen = 0;
@@ -708,7 +742,31 @@ function initHoverVideos(): void {
 		const getLayerEl = (layer: LayerName): HTMLElement =>
 			layer === 'poster' ? poster : layer === 'fwd' ? fwd : rev;
 
+		const drawFrame = (video: HTMLVideoElement) => {
+			if (!ctx || !canvas || video.readyState < 2 || video.seeking) return;
+			ctx.clearRect(0, 0, canvas.width, canvas.height);
+			ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+		};
+
+		// Copies the active clip until it stops, leaving its last frame in place.
+		const drawLoop = () => {
+			drawRaf = 0;
+			if (activeLayer === 'poster') return;
+			const video = activeLayer === 'fwd' ? fwd : rev;
+			drawFrame(video);
+			if (!video.ended && !video.paused) drawRaf = requestAnimationFrame(drawLoop);
+		};
+
 		const settleLayers = () => {
+			container.toggleAttribute('data-preview-open', activeLayer !== 'poster');
+			if (ctx && canvas) {
+				const showPoster = activeLayer === 'poster';
+				poster.style.opacity = showPoster ? '1' : '0';
+				canvas.style.opacity = showPoster ? '0' : '1';
+				fwd.style.opacity = '0';
+				rev.style.opacity = '0';
+				return;
+			}
 			(['poster', 'fwd', 'rev'] as const).forEach((layer) => {
 				const el = getLayerEl(layer);
 				if (layer === activeLayer) {
@@ -763,43 +821,20 @@ function initHoverVideos(): void {
 			});
 		};
 
-		// Cover-then-hide handoff: reveal the incoming layer at opacity: 1 above the current
-		// layer (z-30 over z-20), wait for the compositor commit, then hide the old layer.
-		// Unlike simultaneous swaps or CSS opacity crossfades, no frame ever exposes the light
-		// card background behind the dark phone mockup.
+		// Swap the visible layer in a single style commit, once the incoming one has a decoded frame.
 		const revealLayer = async (
 			nextLayer: LayerName,
 			isCurrent: () => boolean,
 		): Promise<boolean> => {
 			if (!isCurrent()) return false;
-			if (activeLayer === nextLayer) {
-				settleLayers();
-				return true;
-			}
-			const prevLayer = activeLayer;
-			const prevEl = getLayerEl(prevLayer);
-			const nextEl = getLayerEl(nextLayer);
-
-			prevEl.style.zIndex = '20';
-			prevEl.style.opacity = '1';
-			nextEl.style.zIndex = '30';
-			nextEl.style.opacity = '1';
-
-			(['poster', 'fwd', 'rev'] as const).forEach((layer) => {
-				if (layer !== prevLayer && layer !== nextLayer) {
-					const el = getLayerEl(layer);
-					el.style.zIndex = '10';
-					el.style.opacity = '0';
-				}
-			});
-
-			if (!(await waitPaintCommit(nextLayer, isCurrent))) return false;
-
 			activeLayer = nextLayer;
-			nextEl.style.zIndex = '20';
-			prevEl.style.zIndex = '10';
-			prevEl.style.opacity = '0';
-			return true;
+			settleLayers();
+			if (ctx && nextLayer !== 'poster') {
+				window.cancelAnimationFrame(drawRaf);
+				drawLoop();
+			}
+			// Callers pause and rewind the outgoing clip only after the swap is on screen.
+			return waitPaintCommit(nextLayer, isCurrent);
 		};
 
 		const pickSource = ({ dataset }: HTMLVideoElement): string | undefined => {
@@ -835,9 +870,16 @@ function initHoverVideos(): void {
 			fwd.pause();
 			rev.pause();
 			activeLayer = 'poster';
+			window.cancelAnimationFrame(drawRaf);
+			drawRaf = 0;
 			settleLayers();
 			if (hasMetadata(fwd)) fwd.currentTime = 0;
 			if (hasMetadata(rev)) rev.currentTime = 0;
+		};
+
+		const cancelDwell = () => {
+			window.clearTimeout(dwellTimer);
+			dwellTimer = 0;
 		};
 
 		// Silently reset only when the card is well off-screen (outside the 240px observer margin).
@@ -845,6 +887,8 @@ function initHoverVideos(): void {
 			isHovered = false;
 			isFocused = false;
 			isScrollOpen = false;
+			isDemoOpen = false;
+			cancelDwell();
 			desiredOpen = false;
 			resetToPoster();
 		};
@@ -854,8 +898,7 @@ function initHoverVideos(): void {
 		const onThemeChange = () => {
 			if (!fwd.hasAttribute('src')) return;
 			resetToPoster();
-			fwdWarmed = false;
-			revWarmed = false;
+			primed.clear();
 			// Drop the old theme's clips, cancelling any download still in progress.
 			[fwd, rev].forEach((video) => {
 				video.preload = 'none';
@@ -867,27 +910,55 @@ function initHoverVideos(): void {
 			reconcile();
 		};
 
-		// Once forward finishes and rests on its open frame, quietly prime the reverse clip
-		// behind it at opacity: 0.001 so scrolling/hovering away closes immediately on iOS Safari.
-		const primeReverse = async () => {
-			if (revWarmed || revPriming || phase !== 'open' || activeLayer !== 'fwd' || saveData) return;
-			revPriming = true;
+		// Stack a clip invisibly under the current picture. iOS WebKit only attaches a layer and decodes
+		// alpha above opacity 0, and a parked clip must keep its layer to show its first frame at once.
+		// Clips drawn into the canvas need no layer of their own.
+		const tuckBehind = (video: HTMLVideoElement) => {
+			video.style.zIndex = '10';
+			video.style.opacity = ctx ? '0' : '0.001';
+		};
+
+		const rewind = (video: HTMLVideoElement): Promise<void> => {
+			if (video.currentTime < 0.001 && !video.seeking) return Promise.resolve();
+			return new Promise((resolve) => {
+				const done = () => {
+					video.removeEventListener('seeked', done);
+					window.clearTimeout(timer);
+					// Give the compositor a frame to pick up the first picture.
+					requestAnimationFrame(() => resolve());
+				};
+				const timer = window.setTimeout(done, 600);
+				video.addEventListener('seeked', done);
+				video.currentTime = 0;
+			});
+		};
+
+		// Decode a clip out of sight and park it, paused, on its first frame. A clip that is shown
+		// while its decoder is still spinning up loses its first frames, which hold most of the motion.
+		const prime = async (video: VideoWithVFC, isCurrent: () => boolean): Promise<boolean> => {
+			if (!primed.has(video)) {
+				loadClip(video);
+				tuckBehind(video);
+				if (!(await playFromStart(video, isCurrent, 1))) return false;
+				primed.add(video);
+			}
+			video.pause();
+			await rewind(video);
+			return isCurrent() && video.readyState >= 2;
+		};
+
+		// Get the clip that is needed next ready while the card rests.
+		const primeNext = async () => {
+			const video = phase === 'closed' ? fwd : phase === 'open' ? rev : null;
+			if (!video || priming || primed.has(video) || saveData || !isNearViewport) return;
+			priming = true;
 			const myGen = gen;
-			const stillIdleOpen = () => myGen === gen && phase === 'open' && activeLayer === 'fwd';
-
-			try {
-				ensureLoaded();
-				rev.style.zIndex = '10';
-				rev.style.opacity = '0.001';
-
-				const ok = await playFromStart(rev, stillIdleOpen, 2);
-				if (!stillIdleOpen()) return;
-				rev.pause();
-				if (hasMetadata(rev)) rev.currentTime = 0;
-				rev.style.opacity = '0';
-				if (ok) revWarmed = true;
-			} finally {
-				revPriming = false;
+			const ok = await prime(video, () => myGen === gen && isNearViewport);
+			priming = false;
+			// Leave the clip alone if a newer transition has taken it over.
+			if (!ok && myGen === gen) {
+				video.pause();
+				video.style.opacity = '0';
 			}
 		};
 
@@ -896,16 +967,11 @@ function initHoverVideos(): void {
 			const myGen = ++gen;
 			const isCurrent = () => myGen === gen;
 
-			ensureLoaded();
 			settleLayers();
 			rev.pause();
+			tuckBehind(fwd);
 
-			// Keep opacity > 0 behind the active layer so iOS WebKit attaches AVPlayerLayer,
-			// syncs HEVC color + alpha decoding, and fires requestVideoFrameCallback.
-			fwd.style.zIndex = '10';
-			fwd.style.opacity = '0.001';
-
-			const ok = await playFromStart(fwd, isCurrent, fwdWarmed ? 1 : 2);
+			const ok = await prime(fwd, isCurrent);
 			if (!isCurrent()) return;
 			if (!ok || !desiredOpen) {
 				fwd.pause();
@@ -914,13 +980,11 @@ function initHoverVideos(): void {
 				return;
 			}
 
-			fwdWarmed = true;
+			// The first frame looks like the poster, so the swap is invisible; playback starts after it.
 			phase = 'opening';
-
+			loadClip(rev);
 			if (!(await revealLayer('fwd', isCurrent))) return;
-			if (fwd.ended) {
-				onForwardEnded();
-			}
+			if (!(await safePlay(fwd)) && isCurrent()) resetToPoster();
 		};
 
 		const startClose = async () => {
@@ -928,35 +992,28 @@ function initHoverVideos(): void {
 			const myGen = ++gen;
 			const isCurrent = () => myGen === gen;
 
-			ensureLoaded();
 			settleLayers();
 			fwd.pause();
+			tuckBehind(rev);
 
-			rev.style.zIndex = '10';
-			rev.style.opacity = '0.001';
-
-			const ok = await playFromStart(rev, isCurrent, revWarmed ? 1 : 2);
+			const ok = await prime(rev, isCurrent);
 			if (!isCurrent()) return;
-			if (!ok || desiredOpen) {
+			if (!ok && !desiredOpen) {
+				// The reverse clip cannot play: close by swapping to the poster rather than
+				// leaving the preview open with nothing to retry it.
+				void finishClose();
+				return;
+			}
+			if (desiredOpen) {
 				rev.pause();
 				rev.style.opacity = '0';
-				if (!ok && !desiredOpen) {
-					// The reverse clip cannot play: close by swapping to the poster rather than
-					// leaving the preview open with nothing to retry it.
-					void finishClose();
-					return;
-				}
 				phase = 'open';
 				return;
 			}
 
-			revWarmed = true;
 			phase = 'closing';
-
 			if (!(await revealLayer('rev', isCurrent))) return;
-			if (rev.ended) {
-				onReverseEnded();
-			}
+			if (!(await safePlay(rev)) && isCurrent()) void finishClose();
 		};
 
 		const finishClose = async () => {
@@ -989,6 +1046,7 @@ function initHoverVideos(): void {
 		const reconcile = () => {
 			if (phase === 'closed') {
 				if (desiredOpen) void startOpen();
+				else void primeNext();
 				return;
 			}
 
@@ -1016,8 +1074,8 @@ function initHoverVideos(): void {
 			if (phase === 'open') {
 				if (!desiredOpen) {
 					void startClose();
-				} else if (!revWarmed && !saveData) {
-					void primeReverse();
+				} else {
+					void primeNext();
 				}
 				return;
 			}
@@ -1044,7 +1102,7 @@ function initHoverVideos(): void {
 		};
 
 		const updateDesired = () => {
-			desiredOpen = isHovered || isFocused || isScrollOpen;
+			desiredOpen = isHovered || isFocused || isScrollOpen || isDemoOpen;
 			reconcile();
 		};
 
@@ -1052,10 +1110,19 @@ function initHoverVideos(): void {
 
 		fwd.addEventListener('ended', onForwardEnded);
 		rev.addEventListener('ended', onReverseEnded);
+		if (ctx) {
+			// Clips are shown paused and then played, and the browser may pause them in between.
+			([['fwd', fwd], ['rev', rev]] as const).forEach(([layer, video]) => {
+				video.addEventListener('play', () => {
+					if (activeLayer === layer && !drawRaf) drawLoop();
+				});
+			});
+		}
 
 		trigger.addEventListener('pointerenter', (event) => {
 			if (event.pointerType === 'touch') return;
 			isHovered = true;
+			markDiscovered();
 			updateDesired();
 		});
 
@@ -1068,6 +1135,7 @@ function initHoverVideos(): void {
 		if (canHover) {
 			trigger.addEventListener('focusin', () => {
 				isFocused = true;
+				markDiscovered();
 				updateDesired();
 			});
 
@@ -1079,31 +1147,43 @@ function initHoverVideos(): void {
 			});
 		}
 
+		const isInOpenZone = () => {
+			const { top, height } = container.getBoundingClientRect();
+			const ratio = (top + height / 2) / window.innerHeight;
+			return height > 0 && ratio >= OPEN_MIN_RATIO && ratio <= OPEN_MAX_RATIO;
+		};
+
 		const controller: TouchController = {
 			evaluate: (vh, isFastScroll, isIdle) => {
+				if (scrollSpeed > SLOW_SCROLL_PX_PER_MS) cancelDwell();
 				if (isFastScroll) return;
 
 				const rect = container.getBoundingClientRect();
 				if (rect.height <= 0) return;
 
 				const centerY = rect.top + rect.height / 2;
-				const inOpenZone = centerY >= vh * OPEN_MIN_RATIO && centerY <= vh * OPEN_MAX_RATIO;
 				const inCloseZone =
 					centerY >= vh * CLOSE_MIN_RATIO && centerY <= vh * CLOSE_MAX_RATIO;
 
-				let nextScrollOpen = isScrollOpen;
 				if (!isScrollOpen) {
-					if (inOpenZone) nextScrollOpen = true;
+					if (!isInOpenZone()) {
+						cancelDwell();
+					} else if (!dwellTimer && scrollSpeed <= SLOW_SCROLL_PX_PER_MS) {
+						dwellTimer = window.setTimeout(() => {
+							dwellTimer = 0;
+							// If this no longer holds, the next scroll tick or idle check starts over.
+							if (document.hidden || !isScrollSlow() || !isInOpenZone()) return;
+							isScrollOpen = true;
+							updateDesired();
+						}, OPEN_DWELL_MS);
+					}
 				} else if (!inCloseZone) {
-					nextScrollOpen = false;
+					isScrollOpen = false;
+					updateDesired();
+					return;
 				}
 
-				if (nextScrollOpen !== isScrollOpen) {
-					isScrollOpen = nextScrollOpen;
-					updateDesired();
-				} else if (isIdle) {
-					reconcile();
-				}
+				if (isIdle) reconcile();
 			},
 			onViewportChange: (near) => {
 				isNearViewport = near;
@@ -1115,8 +1195,12 @@ function initHoverVideos(): void {
 						// Defer initial evaluation until scroll settles (or normal scroll ticks
 						// measure real speed), so flinging back into view does not bypass gating.
 						scheduleScrollIdle();
+					} else {
+						reconcile();
 					}
 				} else {
+					// Stop a clip that was still being primed.
+					if (phase === 'closed') fwd.pause();
 					nearControllers.delete(controller);
 					syncScrollListeners();
 					if (phase !== 'closed' || activeLayer !== 'poster' || desiredOpen) {
@@ -1131,6 +1215,47 @@ function initHoverVideos(): void {
 		};
 		videoHost.__onNearViewport = controller.onViewportChange;
 		viewportObserver?.observe(container);
+
+		if (index === 0 && canHover && !saveData && 'IntersectionObserver' in window) {
+			let demoTimer = 0;
+			const isFullyVisible = () => {
+				const { top, bottom, height } = container.getBoundingClientRect();
+				// Same tolerance as the observer's 0.99 threshold, plus a pixel for rounding.
+				const slack = height * 0.01 + 1;
+				return !document.hidden && top >= -slack && bottom <= window.innerHeight + slack;
+			};
+			const runDemo = () => {
+				if (discovered) return;
+				if (!isFullyVisible()) {
+					// Hidden tab: try again later. Scrolled away: the observer rearms on return.
+					if (document.hidden) demoTimer = window.setTimeout(runDemo, 1000);
+					return;
+				}
+				demoObserver.disconnect();
+				isDemoOpen = true;
+				updateDesired();
+				// Also called by the first real hover or focus, which then decides alone.
+				endDemo = () => {
+					endDemo = null;
+					window.clearTimeout(demoTimer);
+					isDemoOpen = false;
+					updateDesired();
+				};
+				demoTimer = window.setTimeout(endDemo, 2600);
+			};
+			const demoObserver = new IntersectionObserver(
+				([entry]) => {
+					window.clearTimeout(demoTimer);
+					if (discovered) {
+						demoObserver.disconnect();
+					} else if (entry.intersectionRatio >= 0.99) {
+						demoTimer = window.setTimeout(runDemo, 1000);
+					}
+				},
+				{ threshold: [0, 0.99] },
+			);
+			demoObserver.observe(container);
+		}
 	});
 
 	if (themeChangeHandlers.length > 0) {
