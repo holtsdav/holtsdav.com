@@ -1219,8 +1219,10 @@ function initHoverVideos(): void {
 		if (index === 0 && canHover && !saveData && 'IntersectionObserver' in window) {
 			let demoTimer = 0;
 			const isFullyVisible = () => {
-				const { top, bottom } = container.getBoundingClientRect();
-				return !document.hidden && top >= 0 && bottom <= window.innerHeight;
+				const { top, bottom, height } = container.getBoundingClientRect();
+				// Same tolerance as the observer's 0.99 threshold, plus a pixel for rounding.
+				const slack = height * 0.01 + 1;
+				return !document.hidden && top >= -slack && bottom <= window.innerHeight + slack;
 			};
 			const runDemo = () => {
 				if (discovered) return;
