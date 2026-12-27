@@ -41,7 +41,8 @@ const {
 		{robots && <meta name="robots" content={robots} />}
 		{canonical && <link rel="canonical" href={canonical} />}
 		<link rel="icon" type="image/png" href="/favicon.png" />
-		<link rel="apple-touch-icon" href="/favicon.png" />
+		{/* Some browsers never read these tags and only request /apple-touch-icon.png and /favicon.ico. */}
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 		<script is:inline>
 			(() => {
 				const root = document.documentElement;

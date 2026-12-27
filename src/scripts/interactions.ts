@@ -430,6 +430,8 @@ function initHoverVideos(): void {
 		cancelVideoFrameCallback?: (handle: number) => void;
 	};
 
+	const EARLY_LEAVE_RATE = 2;
+
 	const hasMetadata = (video: HTMLVideoElement): boolean =>
 		video.readyState >= 1 && Number.isFinite(video.duration) && video.duration > 0;
 
@@ -748,13 +750,22 @@ function initHoverVideos(): void {
 			ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 		};
 
-		// Copies the active clip until it stops, leaving its last frame in place.
+		let drawVideo: VideoWithVFC | null = null;
+		const stopDraw = () => {
+			if (drawVideo) drawVideo.cancelVideoFrameCallback?.(drawRaf);
+			else window.cancelAnimationFrame(drawRaf);
+			drawRaf = 0;
+		};
+		// Copies the active clip until it stops, leaving its last frame in place. Driven by the video's
+		// own frame callback: without one, Chromium stops updating a hidden video for up to 250 ms.
 		const drawLoop = () => {
 			drawRaf = 0;
 			if (activeLayer === 'poster') return;
 			const video = activeLayer === 'fwd' ? fwd : rev;
 			drawFrame(video);
-			if (!video.ended && !video.paused) drawRaf = requestAnimationFrame(drawLoop);
+			if (video.ended || video.paused) return;
+			drawVideo = typeof video.requestVideoFrameCallback === 'function' ? video : null;
+			drawRaf = drawVideo ? drawVideo.requestVideoFrameCallback!(drawLoop) : requestAnimationFrame(drawLoop);
 		};
 
 		const settleLayers = () => {
@@ -830,8 +841,10 @@ function initHoverVideos(): void {
 			activeLayer = nextLayer;
 			settleLayers();
 			if (ctx && nextLayer !== 'poster') {
-				window.cancelAnimationFrame(drawRaf);
+				stopDraw();
 				drawLoop();
+				// The canvas already holds the new picture, so there is no paint to wait for.
+				return true;
 			}
 			// Callers pause and rewind the outgoing clip only after the swap is on screen.
 			return waitPaintCommit(nextLayer, isCurrent);
@@ -870,8 +883,7 @@ function initHoverVideos(): void {
 			fwd.pause();
 			rev.pause();
 			activeLayer = 'poster';
-			window.cancelAnimationFrame(drawRaf);
-			drawRaf = 0;
+			stopDraw();
 			settleLayers();
 			if (hasMetadata(fwd)) fwd.currentTime = 0;
 			if (hasMetadata(rev)) rev.currentTime = 0;
@@ -950,7 +962,12 @@ function initHoverVideos(): void {
 		// Get the clip that is needed next ready while the card rests.
 		const primeNext = async () => {
 			const video = phase === 'closed' ? fwd : phase === 'open' ? rev : null;
-			if (!video || priming || primed.has(video) || saveData || !isNearViewport) return;
+			if (!video || priming || saveData || !isNearViewport) return;
+			if (primed.has(video)) {
+				// Swapping layers hid it completely; put its WebKit layer back before it is needed again.
+				tuckBehind(video);
+				return;
+			}
 			priming = true;
 			const myGen = gen;
 			const ok = await prime(video, () => myGen === gen && isNearViewport);
@@ -969,6 +986,7 @@ function initHoverVideos(): void {
 
 			settleLayers();
 			rev.pause();
+			fwd.playbackRate = 1;
 			tuckBehind(fwd);
 
 			const ok = await prime(fwd, isCurrent);
@@ -996,7 +1014,15 @@ function initHoverVideos(): void {
 			fwd.pause();
 			tuckBehind(rev);
 
-			const ok = await prime(rev, isCurrent);
+			let ok: boolean;
+			if (primed.has(rev)) {
+				ok = await prime(rev, isCurrent);
+			} else {
+				// Keep it running once it shows a frame: parking it first would restart the decoder.
+				loadClip(rev);
+				ok = await playFromStart(rev, isCurrent, 1);
+				if (ok) primed.add(rev);
+			}
 			if (!isCurrent()) return;
 			if (!ok && !desiredOpen) {
 				// The reverse clip cannot play: close by swapping to the poster rather than
@@ -1013,7 +1039,7 @@ function initHoverVideos(): void {
 
 			phase = 'closing';
 			if (!(await revealLayer('rev', isCurrent))) return;
-			if (!(await safePlay(rev)) && isCurrent()) void finishClose();
+			if (rev.paused && !rev.ended && !(await safePlay(rev)) && isCurrent()) void finishClose();
 		};
 
 		const finishClose = async () => {
@@ -1061,6 +1087,8 @@ function initHoverVideos(): void {
 			}
 
 			if (phase === 'opening') {
+				// Nobody is waiting for the rest of the opening once the card should close.
+				fwd.playbackRate = desiredOpen ? 1 : EARLY_LEAVE_RATE;
 				if (activeLayer === 'fwd') {
 					if (fwd.ended) {
 						onForwardEnded();
@@ -1115,6 +1143,9 @@ function initHoverVideos(): void {
 			([['fwd', fwd], ['rev', rev]] as const).forEach(([layer, video]) => {
 				video.addEventListener('play', () => {
 					if (activeLayer === layer && !drawRaf) drawLoop();
+				});
+				video.addEventListener('ended', () => {
+					if (activeLayer === layer) drawFrame(video);
 				});
 			});
 		}
