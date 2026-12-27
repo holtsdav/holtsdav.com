@@ -1021,7 +1021,11 @@ function initHoverVideos(): void {
 				// Keep it running once it shows a frame: parking it first would restart the decoder.
 				loadClip(rev);
 				ok = await playFromStart(rev, isCurrent, 1);
-				if (ok) primed.add(rev);
+				if (ok) {
+					primed.add(rev);
+					// On a slow start it may already be past its nearly still first frames, and would jump.
+					if (rev.currentTime > 0.1) ok = await prime(rev, isCurrent);
+				}
 			}
 			if (!isCurrent()) return;
 			if (!ok && !desiredOpen) {
