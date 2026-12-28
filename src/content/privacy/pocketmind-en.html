@@ -1,0 +1,101 @@
+<p>This Privacy Policy explains how personal data is handled when you use the Pocketmind app for iOS and iPadOS, including its widgets and share extension.</p>
+<p>Pocketmind does not require a user account, and I do not run a server for it. What you keep in Pocketmind stays on your device and, with iCloud sync, in your personal iCloud account. Some features contact Apple, websites, or other services; they are described below.</p>
+
+	<section>
+		<h2>1. Data Controller</h2>
+		<p>The person responsible for processing personal data in Pocketmind is:</p>
+		<p>David Holtschke<br />Arcisstraße 50<br />80799 Munich<br />Germany<br />Email: <a href="mailto:contact@holtsdav.com">contact@holtsdav.com</a></p>
+		<p>If you email me, I use what you send me to answer you.</p>
+	</section>
+
+	<section>
+		<h2>2. Your Things on Your Device</h2>
+		<p>Your things (their names, values, notes, photos, files, and the text read from documents) and your pockets are stored in a vault on your device. Pocketmind encrypts the vault with AES-256-GCM, and its files are also covered by iOS data protection while your device is locked.</p>
+		<p>Some data is kept outside this encryption:</p>
+		<ul>
+			<li>App settings and technical information needed to sync and to run the app.</li>
+			<li>The widget summary described below.</li>
+			<li>Icons and logos fetched from the web, kept in a cache on your device.</li>
+			<li>A temporary readable copy of a file while it is being opened or shared. Pocketmind removes copies of opened files afterwards.</li>
+		</ul>
+		<p><strong>Widgets:</strong> With Pocketmind Pro, widgets can show things on your Home Screen or Lock Screen, such as the things you choose for them (up to ten) and days that are coming up. For this, Pocketmind keeps a short summary (for example names, symbols, dates, and a few details a widget shows) in a storage area shared only between Pocketmind and its widgets on your device. This summary is not encrypted by Pocketmind, is protected by iOS only until you first unlock your device after a restart, and is not included in device backups. Passwords and locked values are not put into it. What a widget shows can be seen by anyone who can see your screen.</p>
+		<p><strong>Sharing into Pocketmind:</strong> The share extension cannot open your vault. It encrypts what you share and leaves it on your device until you open and unlock the app. So that you can choose a pocket while sharing, the names of your pockets are kept in the Keychain of your device.</p>
+		<p>If you use iCloud or computer backups of your device, they can include Pocketmind’s data. The vault inside stays encrypted.</p>
+		<p>The legal basis for this processing is Article 6(1)(b) GDPR (providing the app features you use).</p>
+	</section>
+
+	<section>
+		<h2>3. iCloud Sync and Encryption Keys</h2>
+		<p>iCloud sync is on by default and uses your private iCloud database (CloudKit), managed by Apple. Your things, pockets, and files are encrypted on your device before they are uploaded. Apple and I cannot read their contents there. Apple can see technical information, such as how many records there are, how large they are, when they change, random identifiers and version numbers, and whether a record was deleted.</p>
+		<p>The key that encrypts your vault is created on your device and kept in your Keychain. If iCloud Keychain is turned on, Apple also brings the key to your other devices with end-to-end encryption, even while Pocketmind’s iCloud sync is off. I never receive it.</p>
+		<p>Pocketmind can show you a spare key, a code that opens your vault if a device does not have the key. It is kept in your Keychain as well, including iCloud Keychain. Anyone who has your spare key and also gets your encrypted data can read it. A screenshot or copy you make of the spare key is not protected by Pocketmind. If the key is lost with all your devices and iCloud Keychain, and you do not have the spare key, nobody can open the copy in iCloud, including me.</p>
+		<p>You can turn off iCloud sync in Pocketmind’s Settings, and delete Pocketmind’s iCloud data in your iOS Settings. The legal basis is Article 6(1)(b) GDPR.</p>
+	</section>
+
+	<section>
+		<h2>4. Face ID and Locks</h2>
+		<p>Opening Pocketmind asks for Face ID, Touch ID, or your device passcode, and you can additionally lock single things or values. You can turn off the app lock. Apple’s system performs the check; Pocketmind never receives your biometric data. These locks are checks inside the app, not a second layer of encryption.</p>
+	</section>
+
+	<section>
+		<h2>5. Camera, Photos, and Documents</h2>
+		<p>The camera is used to scan documents and barcodes. From your photo library and your files, Pocketmind receives only what you choose or share with it, and it can save a picture to your photo library when you ask for it.</p>
+		<p>Text, barcodes, and fields are read on your device, using Apple’s frameworks and, where available, Apple’s on-device language model. Nothing is uploaded for this.</p>
+		<p>Before a photo is saved as a picture, Pocketmind removes the location where it was taken. What you keep as a file stays exactly as it is, including any information stored inside it.</p>
+	</section>
+
+	<section>
+		<h2>6. Features That Use the Internet</h2>
+		<p>The services below receive standard technical connection data, such as your IP address, together with what is listed. Their own privacy policies apply.</p>
+		<ul>
+			<li><strong>Links and recipes:</strong> When you paste or share a link, or ask Pocketmind to fill one in, it loads the page and its pictures from that website and the servers it names. For some sites (YouTube, Vimeo, X, Pinterest, and Reddit) it asks their preview service, and it may use Apple’s link preview feature. Short map links are followed at Google or Apple. Pocketmind sends no account with these requests.</li>
+			<li><strong>Icons and logos:</strong> Icons are fetched from the website concerned or from Apple’s App Store, which receive the website’s address or the app’s number. This happens when you choose an icon, when you look through the logos (several are loaded at once), and when a pocket name, shop, or payer matches a well-known company.</li>
+			<li><strong>Maps (Apple):</strong> To find places and draw maps, Apple Maps receives what you search for and the addresses or coordinates of your things, also when a card with a map appears on screen. Locked addresses are not sent while they are hidden.</li>
+			<li><strong>Your location:</strong> Pocketmind asks for it only when you add the place you are at. Your coordinates are sent to Apple Maps to find the address, and the place you add is saved in your vault.</li>
+			<li><strong>Live flight position:</strong> When you turn on “Live” for a flight, its call sign is sent to <a href="https://www.adsb.lol" target="_blank" rel="noreferrer">adsb.lol</a>, a community network that receives aircraft signals, about once a minute while it is on.</li>
+			<li><strong>Links you open:</strong> Flight status (FlightAware), parcel tracking (the carrier), Apple Maps, Google Maps, and other links open only when you tap them. The link contains what is needed, such as the flight number, tracking number, or address.</li>
+		</ul>
+		<p>The legal basis is Article 6(1)(b) GDPR (providing the feature you use). For your location, it is also Article 6(1)(a) GDPR (your permission), which you can withdraw in iOS Settings.</p>
+	</section>
+
+	<section>
+		<h2>7. Exports, Backups, and Sharing</h2>
+		<p>Backups and exports are created on your device and saved where you choose. A file protected with a password is encrypted. An export without a password can be read by anyone who has the file.</p>
+		<p>When you share a thing or copy a value, it leaves Pocketmind in readable form and goes where you send it. Secret values you copy stay on your device and leave the clipboard after a minute; other copied text behaves like anything else you copy on your device.</p>
+	</section>
+
+	<section>
+		<h2>8. In-App Purchases, Notifications, and Ratings</h2>
+		<ul>
+			<li><strong>In-App Purchases (Apple &amp; RevenueCat):</strong> Pocketmind Pro subscriptions are billed exclusively by Apple through the App Store. I never receive your payment details. To manage subscriptions and restore purchases, Pocketmind uses RevenueCat, Inc. (USA; SCCs), which is contacted when the app is used, also without a subscription. It processes an anonymous app user ID, App Store transaction data, and basic device information such as device model, iOS version, app version, language, region, and the identifier Apple gives apps of the same developer on your device (identifier for vendor). Nothing from your vault is sent to RevenueCat. The legal basis is Article 6(1)(b) GDPR. See <a href="https://www.revenuecat.com/privacy" target="_blank" rel="noreferrer">RevenueCat’s Privacy Policy</a> and <a href="https://www.apple.com/legal/privacy/" target="_blank" rel="noreferrer">Apple’s Privacy Policy</a>.</li>
+			<li><strong>Early-user gift:</strong> If you accept it, a note of this is kept in your Keychain, including iCloud Keychain.</li>
+			<li><strong>Notifications:</strong> Reminders are scheduled on your device and are only shown if you grant permission (Art. 6(1)(a) GDPR). They can show the name of a thing and what is due on your Lock Screen; a locked thing only says that something is due. Apple also delivers silent background notifications to keep iCloud sync up to date.</li>
+			<li><strong>App Store ratings:</strong> Pocketmind may show Apple’s standard rating prompt. Ratings and reviews are handled by Apple.</li>
+		</ul>
+	</section>
+
+	<section>
+		<h2>9. Tracking and Analytics</h2>
+		<p>Pocketmind does not use advertising SDKs, third-party analytics, crash reporting SDKs, or cross-app tracking. I do not sell your personal data.</p>
+	</section>
+
+	<section>
+		<h2>10. Storage and Deletion</h2>
+		<p>Your things are kept until you delete them. Deleted things can be brought back for about 30 days and are then erased. Files no longer in use are removed from iCloud about 30 days later; an encrypted deletion record without the contents remains, so that your other devices learn about it.</p>
+		<p>Deleting the app removes its data on that device. Keys in your Keychain and data in iCloud can remain after that. You can delete the iCloud data in your iOS Settings.</p>
+	</section>
+
+	<section>
+		<h2>11. Your Rights</h2>
+		<p>Under Chapter III of the GDPR, you have the following rights regarding your personal data:</p>
+		<ul>
+			<li>Right of access (Art. 15 GDPR)</li>
+			<li>Right to rectification (Art. 16 GDPR)</li>
+			<li>Right to erasure (Art. 17 GDPR)</li>
+			<li>Right to restriction of processing (Art. 18 GDPR)</li>
+			<li>Right to data portability (Art. 20 GDPR)</li>
+			<li>Right to object to processing based on legitimate interests (Art. 21 GDPR)</li>
+			<li>Right to withdraw consent at any time, without affecting processing before the withdrawal (Art. 7(3) GDPR)</li>
+		</ul>
+		<p>You also have the right to lodge a complaint with a data protection supervisory authority (Art. 77 GDPR). The competent supervisory authority for Bavaria is the Bayerisches Landesamt für Datenschutzaufsicht (BayLDA), Promenade 18, 91522 Ansbach, Germany.</p>
+	</section>
