@@ -1,4 +1,4 @@
-<p>Glassdays wurde so entwickelt, dass Ihre Countdown-Inhalte auf Ihrem Gerät verbleiben. Die App verwendet datenschutzfreundliche, anonyme Nutzungsanalysen und einen Dienst zur Kaufvalidierung, wie unten beschrieben. Glassdays verwendet keine Werbung, kein appübergreifendes Tracking, keine Absturzberichte und kein vom Entwickler betriebenes Benutzerkontensystem.</p>
+<p>Diese Datenschutzerklärung beschreibt Glassdays 0.2.5. Glassdays speichert Ihre Countdowns auf Ihrem Gerät. Sie können die App ohne eigenes Benutzerkonto nutzen. Glassdays enthält keine Werbung und verfolgt Ihre Aktivitäten nicht über Apps hinweg. Im Folgenden erfahren Sie, wann Daten an andere Dienste wie Apple und RevenueCat übermittelt werden.</p>
 
 	<section>
 		<h2>Auf dem Gerät gespeicherte Daten</h2>
@@ -8,36 +8,30 @@
 
 	<section>
 		<h2>Optionale iCloud-Synchronisierung</h2>
-		<p>Mit Glassdays Pro können Sie Countdowns, Ordner, ausgewählte Bilder und zugehörige Einstellungen optional über Ihren privaten iCloud-Account mit Apple CloudKit synchronisieren. So stehen dieselben Informationen auf Ihren Apple-Geräten bereit. Der Entwickler betreibt kein Benutzerkontensystem und verwendet diese Daten nicht für Analysen, Werbung oder Tracking.</p>
-		<p>Sie können die iCloud-Synchronisierung jederzeit in den Glassdays-Einstellungen deaktivieren. Einzelne Countdowns und Ordner lassen sich in der App löschen; beim Entfernen der App werden ihre lokalen Daten gelöscht. iCloud-Daten werden über Ihren Apple-Account und Apples CloudKit-Dienst verarbeitet.</p>
+		<p>Wenn Sie in Glassdays Pro die iCloud-Synchronisierung aktivieren, synchronisiert Apple CloudKit Ihre Countdowns, Ordner, ausgewählten Bilder und zugehörigen Einstellungen über Ihren privaten iCloud-Account auf Ihren Geräten. Dazu können auch importierte Kalenderdaten und Informationen zur Verknüpfung von Countdowns mit Kalenderereignissen gehören.</p>
+		<p>Sie können die Synchronisierung in den Glassdays-Einstellungen deaktivieren. Die Änderung wird beim nächsten Start der App wirksam. Wenn Sie die Synchronisierung deaktivieren oder die App löschen, bleiben die bereits in iCloud gespeicherten Daten erhalten.</p>
 	</section>
 
 	<section>
 		<h2>Kalenderzugriff</h2>
-		<p>Wenn Sie „Zum Apple-Kalender hinzufügen“ wählen, fragt Glassdays nach Kalenderzugriff und erstellt, aktualisiert oder entfernt die von Ihnen gewählten Kalenderereignisse. Titel, Datum, Wiederholung und gewählte Zeitzone werden an den Kalender auf Ihrem Gerät übergeben. Sie können den Zugriff jederzeit in den iOS-Einstellungen widerrufen.</p>
-	</section>
-
-	<section>
-		<h2>Anonyme Nutzungsanalyse</h2>
-		<p>Glassdays verwendet TelemetryDeck, um zu verstehen, ob die App genutzt wird und welche Pro-Einstiegspunkte hilfreich sind. TelemetryDeck erhält eine zufällig erzeugte, anonyme Installationskennung, Installations- und Sitzungsereignisse, ein Ereignis beim Anzeigen der Glassdays-Pro-Ansicht sowie eine feste Quellenbezeichnung, die beschreibt, von wo diese Ansicht geöffnet wurde. Ereigniszeitstempel werden auf die Stunde gerundet. Außerdem können standardmäßige App- und Gerätemetadaten wie App-Version, Betriebssystemversion, Gerätemodell, Sprache, Region und Bildschirmeigenschaften enthalten sein.</p>
-		<p>Glassdays sendet keine Countdown-Titel, Ordnernamen, Kalenderinformationen, Bildsuchen, Transaktionskennungen, E-Mail-Adressen oder andere frei formulierte Inhalte an TelemetryDeck. Sie können die zukünftige TelemetryDeck-Erfassung jederzeit mit „Anonyme Analysedaten teilen“ unter „Datenschutz &amp; Rechtliches“ in den Glassdays-Einstellungen deaktivieren. Dadurch werden bereits übermittelte Ereignisse nicht gelöscht und Käufe, Kaufvalidierung oder Wiederherstellung über StoreKit und RevenueCat nicht beeinflusst.</p>
+		<p>Wenn Sie die Kalenderfunktionen nutzen, bittet Glassdays um Vollzugriff auf Ihre Kalender. Für den Import liest die App die Termine aus den ausgewählten Kalendern im gewählten Zeitraum. Für jeden ausgewählten Termin speichert sie eine Kopie mit Titel, Startzeitpunkt, Zeitzone und unterstützten Wiederholungseinstellungen sowie Kennungen, um doppelte Importe zu vermeiden. Wenn Sie einen importierten Countdown bearbeiten oder löschen, bleibt der ursprüngliche Termin unverändert.</p>
+		<p>Wenn Sie einen Countdown zum Apple-Kalender hinzufügen, überträgt Glassdays Titel, Datum, Zeitzone und Wiederholungseinstellungen. Damit die App den verknüpften Termin finden, aktualisieren oder entfernen kann, speichert sie Ereigniskennungen, die Namen des Kalenders und der Kalenderquelle sowie eine zufällig erzeugte Kennung für das Gerät. Sie können den Kalenderzugriff in den iOS-Einstellungen widerrufen.</p>
 	</section>
 
 	<section>
 		<h2>Käufe und RevenueCat</h2>
-		<p>Apple StoreKit verarbeitet Käufe von Glassdays Pro. Glassdays verwendet außerdem RevenueCat, um Käufe zu validieren, abzugleichen, wiederherzustellen und auszuwerten. RevenueCat erhält eine vom SDK erzeugte anonyme Kundenkennung, von Apple bereitgestellte Beleg- und Transaktionsinformationen sowie die für Validierung, Analyse und Wiederherstellung benötigte Kaufhistorie. Glassdays sendet keine Nutzungs- oder Pro-Ansichtsanalysen an RevenueCat.</p>
-		<p>Die Kaufverarbeitung durch RevenueCat ist von der TelemetryDeck-Analyseeinstellung unabhängig. Das Deaktivieren von „Anonyme Analysedaten teilen“ hindert StoreKit oder RevenueCat nicht daran, Kaufinformationen zu verarbeiten, die für Glassdays Pro und die Wiederherstellung früherer Käufe benötigt werden.</p>
+		<p>Apple wickelt Käufe von Glassdays Pro über StoreKit ab. Glassdays nutzt RevenueCat, um Käufe zu prüfen und abzugleichen, frühere Käufe wiederherzustellen und Kaufstatistiken zu erstellen. RevenueCat erhält eine von seiner Software erzeugte anonyme Kundenkennung, die Kaufhistorie sowie die von Apple bereitgestellten Beleg- und Transaktionsdaten. Beim Öffnen der App oder beim Wiederherstellen von Käufen kann Glassdays Daten zu früheren Käufen an RevenueCat übermitteln.</p>
 	</section>
 
 	<section>
 		<h2>Netzwerkfunktionen</h2>
-		<p>Glassdays verwendet Netzwerkanfragen für diese Funktionen:</p>
 		<ul>
-			<li>Sammlungen-Voreinstellungen: Die App lädt Galerie-Daten und zugehörige voreingestellte Bilder aus dem auf GitHub gehosteten CountdownJSON-Repository des Entwicklers herunter.</li>
-			<li>Unsplash-Suche: Wenn Sie Unsplash durchsuchen, wird Ihre Suchanfrage über den Cloudflare-Worker-Proxy des Entwicklers an die Unsplash-API weitergeleitet. Der Proxy verarbeitet die Anfrage nur in Echtzeit, um Ergebnisse zurückzugeben; der Entwickler erhebt, speichert, protokolliert oder bewahrt weder die Suchanfrage noch die IP-Adresse, Anfrage-Header oder andere personenbezogene Daten auf. Bild-URLs werden direkt über das CDN von Unsplash geladen. Wenn Sie ein Unsplash-Foto auswählen, meldet Glassdays dieses Download-Ereignis an Unsplash und zeigt verlinkte Urheber- sowie Unsplash-Quellenangaben.</li>
-			<li>Optionale Support-E-Mail: Wenn Sie Feedback oder einen Fehlerbericht senden, wird der Inhalt der E-Mail von Ihrem E-Mail-Anbieter an die Support-Adresse des Entwicklers gesendet.</li>
+			<li><strong>Sammlungen.</strong> Glassdays lädt den Katalog der Sammlungen aus dem CountdownJSON-Repository des Entwicklers auf GitHub und die zugehörigen Bilder von den jeweiligen Bildanbietern.</li>
+			<li><strong>Unsplash-Fotos.</strong> Glassdays leitet Ihre Suchbegriffe über einen vom Entwickler auf Cloudflare betriebenen Proxy an Unsplash weiter. Die Bilder lädt die App direkt von Unsplash. Wenn Sie ein Foto auswählen, meldet die App den Download über den Proxy an Unsplash und zeigt Links zum Fotografen und zu Unsplash an. Unsplash zählt Fotoaufrufe und Downloads für seine Statistiken.</li>
+			<li><strong>Schutz vor Missbrauch und Protokolle.</strong> Glassdays erzeugt für jede Installation eine zufällige Kennung (UUID) und speichert sie auf Ihrem Gerät. Bei Suchanfragen und Downloadmeldungen sendet die App diese Kennung an den Proxy, um Missbrauch vorzubeugen, etwa durch eine Begrenzung wiederholter Anfragen. Cloudflare kann Anfragen einschließlich der Suchbegriffe protokollieren, um den Dienst zu betreiben, Missbrauch zu verhindern und Fehler zu untersuchen.</li>
+			<li><strong>Support.</strong> Wenn Sie Feedback oder eine Fehlermeldung per E-Mail senden, übermittelt Ihr E-Mail-Anbieter Ihre Nachricht an den Entwickler.</li>
 		</ul>
-		<p>Der Entwickler verwendet diese Anfragen nicht für Werbung oder Tracking. Drittanbieter-Dienste können standardmäßige Netzwerkinformationen wie IP-Adresse, Geräte-/Browser-/Netzwerk-Metadaten, Server-Protokolle und den Inhalt der an sie gesendeten Anfragen gemäß ihren eigenen Datenschutzrichtlinien verarbeiten.</p>
+		<p>Der Entwickler verwendet diese Anfragen weder für Werbung noch für Tracking. Die jeweiligen Dienstanbieter können Netzwerkdaten wie Ihre IP-Adresse, den Inhalt von Anfragen und Serverprotokolle gemäß ihren eigenen Datenschutzrichtlinien verarbeiten und speichern.</p>
 	</section>
 
 	<section>
@@ -67,6 +61,11 @@
 	</section>
 
 	<section>
+		<h2>Ältere Versionen mit TelemetryDeck</h2>
+		<p>Glassdays 0.2.5 verwendet kein TelemetryDeck. Einige ältere Versionen übermittelten eine anonyme Installationskennung, Installations- und Sitzungsereignisse, Aufrufe der Pro-Ansicht und deren Ausgangspunkt sowie App- und Geräteinformationen an <a href="https://telemetrydeck.com/privacy/">TelemetryDeck</a>. In diesen Versionen können Sie unter Einstellungen → Datenschutz &amp; Rechtliches „Anonyme Analysedaten teilen“ ausschalten, um weitere Übermittlungen zu stoppen. Bereits gesendete Ereignisse bleiben auch nach dem Ausschalten oder einem Update erhalten.</p>
+	</section>
+
+	<section>
 		<h2>Drittanbieter-Dienste</h2>
-		<p>Apple-Dienste, Cloudflare, Unsplash, GitHub und Ihr E-Mail-Anbieter haben eigene Datenschutzpraktiken. Für deren Verarbeitung gelten die jeweiligen Datenschutzrichtlinien. Siehe auch die <a href="https://telemetrydeck.com/privacy/" target="_blank" rel="noreferrer">Datenschutzerklärung von TelemetryDeck</a> und die <a href="https://www.revenuecat.com/privacy/" target="_blank" rel="noreferrer">Datenschutzerklärung von RevenueCat</a>.</p>
+		<p>Für Apple, Cloudflare, Unsplash, GitHub und Ihren E-Mail-Anbieter gelten jeweils eigene Datenschutzrichtlinien. Informationen zur Verarbeitung von Kaufdaten finden Sie in der <a href="https://www.revenuecat.com/privacy/" target="_blank" rel="noreferrer">Datenschutzerklärung von RevenueCat</a>.</p>
 	</section>
