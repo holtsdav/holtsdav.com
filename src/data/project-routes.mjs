@@ -1,4 +1,4 @@
-/** @typedef {'Glassdays' | 'GlassIcons' | 'BudgetCard' | 'RoomPlaner' | 'PDFEditor' | 'MuteOnLocation' | 'RogueColor' | 'SaveShelf' | 'Pocketmind'} CanonicalProjectSlug */
+/** @typedef {'Glassdays' | 'GlassIcons' | 'BudgetCard' | 'RoomPlaner' | 'PDFEditor' | 'MuteOnLocation' | 'RogueColor' | 'SaveShelf' | 'Pocketmind' | 'NotiLog'} CanonicalProjectSlug */
 
 export const CANONICAL_PROJECT_ROUTES = [
 	{
@@ -20,6 +20,10 @@ export const CANONICAL_PROJECT_ROUTES = [
 	{
 		slug: 'Pocketmind',
 		aliases: ['pocketmind', 'pocket-mind'],
+	},
+	{
+		slug: 'NotiLog',
+		aliases: ['notilog', 'noti-log'],
 	},
 	{
 		slug: 'RoomPlaner',
@@ -91,6 +95,7 @@ export const PRIVACY_POLICY_ROUTES = [
 	{ slug: 'BudgetCard', productName: 'BudgetCard', languages: ['en'], updated: '2026-12-09' },
 	{ slug: 'SaveShelf', productName: 'SaveShelf', languages: ['en'], updated: '2026-12-20' },
 	{ slug: 'Pocketmind', productName: 'Pocketmind', languages: ['en'], updated: '2026-12-30' },
+	{ slug: 'NotiLog', productName: 'NotiLog', languages: ['en'], updated: '2026-12-30' },
 ];
 
 /**

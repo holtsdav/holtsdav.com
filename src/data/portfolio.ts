@@ -4,6 +4,7 @@ export type ProjectDemoKind =
 	| 'budgetcard'
 	| 'saveshelf'
 	| 'pocketmind'
+	| 'notilog'
 	| 'muteonlocation'
 	| 'roomplaner'
 	| 'pdfeditor'
@@ -15,6 +16,7 @@ export type ProjectIconGlyph =
 	| 'card'
 	| 'shelf'
 	| 'lock'
+	| 'message'
 	| 'map-pin'
 	| 'blueprint'
 	| 'file-text'
@@ -216,6 +218,25 @@ export const IOS_PROJECTS: PortfolioProject[] = [
 		iconGlyph: 'lock',
 		appIconSrc: '/app-icons/pocketmind-light.webp',
 		appIconDarkSrc: '/app-icons/pocketmind-dark.webp',
+		githubHref: 'https://github.com/holtsdav',
+	},
+	{
+		slug: 'NotiLog',
+		href: '/NotiLog',
+		group: 'iOS',
+		category: 'iOS',
+		title: 'NotiLog',
+		tagline: 'More Info coming soon',
+		platform: 'iPhone & iPad',
+		stack: ['Soon', 'Soon', 'Soon'],
+		accent: '#5E5CE6',
+		demoKind: 'notilog',
+		hoverVideo: iconBloomVideo('notilog', 'NotiLog notification history and detail screens preview'),
+		iconAccentFrom: '#5E5CE6',
+		iconAccentTo: '#0A84FF',
+		iconGlyph: 'message',
+		appIconSrc: '/app-icons/notilog-light.webp',
+		appIconDarkSrc: '/app-icons/notilog-dark.webp',
 		githubHref: 'https://github.com/holtsdav',
 	},
 ];
