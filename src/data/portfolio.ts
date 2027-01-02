@@ -238,6 +238,7 @@ export const IOS_PROJECTS: PortfolioProject[] = [
 		appIconSrc: '/app-icons/notilog-light.webp',
 		appIconDarkSrc: '/app-icons/notilog-dark.webp',
 		githubHref: 'https://github.com/holtsdav',
+		appStoreHref: 'https://apps.apple.com/app/id6800716748',
 	},
 ];
 
